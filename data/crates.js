@@ -4,6 +4,8 @@
 // Favor: raw crates 5/10/15, crafted crates 10/20/30 (Apprentice/Journeyman/Expert).
 // Artisan Favor is not published yet; we assume the pattern continues (20 raw / 40 crafted)
 // and flag it in the UI as an estimate.
+// Bundles checked against client build 1.60.1.71139 ("Stock Crate" spells 1247426-1247457, quantities in SpellEffect).
+// Exception: the Journeyman Textiles label says 20 Wool Cloth, but the spell that fills it (1316595) takes 40; we use 40.
 
 export const ITEMS = {
   // Herbs
@@ -64,7 +66,7 @@ export const CRATES = [
   { name: "Waylaid Crate: Artisan Ore", tier: "Artisan", kind: "raw", cat: "Ore", level: 35, favor: 20, favorEstimated: true, bundles: [b("Truesilver Ore", 10), b("Thorium Ore", 20), b("Dark Iron Ore", 20)] },
   // ---- Textiles (raw)
   { name: "Waylaid Crate: Apprentice Textiles", tier: "Apprentice", kind: "raw", cat: "Textiles", level: 10, favor: 5, bundles: [b("Linen Cloth", 40), b("Light Leather", 20)] },
-  { name: "Waylaid Crate: Journeyman Textiles", tier: "Journeyman", kind: "raw", cat: "Textiles", level: 10, favor: 10, bundles: [b("Wool Cloth", 20), b("Silk Cloth", 40), b("Medium Leather", 20)] },
+  { name: "Waylaid Crate: Journeyman Textiles", tier: "Journeyman", kind: "raw", cat: "Textiles", level: 10, favor: 10, bundles: [b("Wool Cloth", 40), b("Silk Cloth", 40), b("Medium Leather", 20)] },
   { name: "Waylaid Crate: Expert Textiles", tier: "Expert", kind: "raw", cat: "Textiles", level: 20, favor: 15, bundles: [b("Mageweave Cloth", 40), b("Heavy Leather", 20)] },
   { name: "Waylaid Crate: Artisan Textiles", tier: "Artisan", kind: "raw", cat: "Textiles", level: 35, favor: 20, favorEstimated: true, bundles: [b("Runecloth", 40), b("Thick Leather", 20), b("Rugged Leather", 20)] },
   // ---- Curiosities (raw)
