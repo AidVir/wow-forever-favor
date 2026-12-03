@@ -110,6 +110,11 @@ paths:
   - **The rest** is vendored. Vendor credit is capped at 75% of cost in route scoring.
 - **Scoring of profitable crafts:** a craft that makes money is scored by its profit per craft, not
   divided by its skill-up chance. Otherwise low-chance crafts win.
+- **Working Overtime** (Legacy perk, "Character & recipes" under More options): checkbox `#otOn` (`lv:otOn`) and
+  points select `#otPts` 1–5 (`lv:otPts`, default 5, disabled while off), link key `ot` (0 = off). `chance()` adds
+  `OT_PER_POINT` (0.04) × points to yellow / green chances, capped at 1 (orange stays 1, grey 0). Values from beta guides
+  (rankedboost, IGGM, Overgear: 4% per point; Warcraft Tavern says 10%); add vs multiply is unverified. Hidden for
+  Fishing (catches per point are fixed; the Cooking half of Fishing + Cooking does use it).
 - **Materials I already have** (`lv:owned`, a textarea under More options): `parseOwned()` reads
   `20x Linen Cloth` / `Linen Cloth x20` / `Linen Cloth 20` / `20 Linen Cloth` lines (case-insensitive item
   names from `recipes.json`; a duplicate name prefers the id recipes use). `seedOwned()` puts them first in

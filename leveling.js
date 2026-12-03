@@ -26,6 +26,8 @@ const state = {
   pole: store.get("lv:pole", 0),
   hourValue: store.get("lv:hourValue", 10),
   cookCatch: store.get("lv:cookCatch", true), // Fishing + Cooking: cook what you catch before buying anything
+  otOn: store.get("lv:otOn", false), // Legacy perk Working Overtime on/off, and its points (1–5)
+  otPts: (v => v >= 1 && v <= 5 ? v : 5)(Math.round(store.get("lv:otPts", 5))),
   owned: store.get("lv:owned", ""), // "Materials I already have": pasted "20x Linen Cloth" lines
 
 };
@@ -88,7 +90,11 @@ const stickMin = s => 20 + s; // copper per point: 40c at skill 20, 1s 20c at 10
 // Before the route is known, a pattern's price is spread over this many points.
 const ONCE_SPREAD = 5; // 10%, at least 50 copper per point
 
-const chance = (r, s) => s < r.yellow ? 1 : s >= r.grey ? 0 : (r.grey - s) / (r.grey - r.yellow);
+// Working Overtime (Legacy, Professions tree): +4% skill-up chance per point, 5 points (beta guide values). Guides
+// don't say whether it adds or multiplies; taken as percentage points added to yellow / green chances, capped at 1.
+const OT_PER_POINT = 0.04;
+const otBonus = () => state.otOn ? OT_PER_POINT * state.otPts : 0;
+const chance = (r, s) => s < r.yellow ? 1 : s >= r.grey ? 0 : Math.min(1, (r.grey - s) / (r.grey - r.yellow) + otBonus());
 const color = (r, s) => s < r.yellow ? "orange" : s < r.green ? "yellow" : s < r.grey ? "green" : "grey";
 
 // Fishing has no recipes; "Fishing + Cooking" plans Cooking with the fish the fishing route catches.
@@ -942,6 +948,7 @@ function render() {
   $("#fishPanel").hidden = !p.fish;
   $("#routePanel").hidden = $("#shopPanel").hidden = fishOnly;
   $("#fishCtl").hidden = !p.fish; $("#stationsCtl").hidden = fishOnly || !stations.length;
+  $("#otCtl").hidden = $("#otPtsCtl").hidden = $("#otHint").hidden = fishOnly; $("#otPts").disabled = !state.otOn;
   document.querySelectorAll(".fish-both").forEach(e => { e.hidden = !combined; });
   $("#fromLbl").textContent = combined ? "Cooking from skill" : "From skill";
   $("#toLbl").textContent = combined ? "Cooking to skill" : "To skill";
@@ -1095,6 +1102,8 @@ function bind() {
   $("#castsec").oninput = e => set("castSec", Math.max(5, Math.min(40, Number(e.target.value) || FISH_SECONDS)));
   $("#hourval").oninput = e => set("hourValue", Math.max(0, Number(e.target.value) || 0));
   $("#cookcatch").onchange = e => set("cookCatch", e.target.checked);
+  $("#otOn").onchange = e => set("otOn", e.target.checked);
+  $("#otPts").onchange = e => set("otPts", Number(e.target.value));
   $("#neutral").onchange = e => set("neutral", e.target.checked);
   $("#stations").onchange = e => {
     const n = e.target.dataset.station; if (!n) return;
@@ -1212,7 +1221,7 @@ function ownedHashPart() {
 }
 function planHash() {
   const q = new URLSearchParams({ p: state.prof, from: state.from, to: state.to, sell: state.sell, pat: state.patterns, f: state.faction,
-    lvl: state.level, t: state.time, wait: state.wait, m: state.mode, mine: +state.mining, bw: +state.neutral });
+    lvl: state.level, t: state.time, wait: state.wait, m: state.mode, mine: +state.mining, bw: +state.neutral, ot: state.otOn ? state.otPts : 0 });
   if (fishMode()) { q.set("ff", state.ffrom); q.set("ft", state.fto); q.set("pole", state.pole); q.set("cast", state.castSec); q.set("hv", state.hourValue); q.set("cook", +state.cookCatch); }
   if (state.excluded.size) q.set("ex", [...state.excluded].join("."));
   const own = ownedHashPart(); if (own) q.set("own", own);
@@ -1242,6 +1251,7 @@ function applyHash() {
   put("level", num("lvl", 1, 60)); put("time", num("t", 0, 1e6, false));
   const w = num("wait", 1, 7); put("wait", [1, 3, 7].includes(w) ? w : null);
   put("mode", pick("m", ["afk", "profit", "quick", "budget"])); put("mining", bool("mine")); put("neutral", bool("bw"), "neutral");
+  const ot = num("ot", 0, 5); if (ot != null) { put("otOn", ot > 0); if (ot > 0) put("otPts", ot); }
   put("ffrom", num("ff", 1, 299)); put("fto", num("ft", 2, 300));
   const pole = num("pole", 0, 35); put("pole", POLES.includes(pole) ? pole : null);
   put("castSec", num("cast", 5, 40)); put("hourValue", num("hv", 0, 1e6, false)); put("cookCatch", bool("cook"));
@@ -1309,6 +1319,7 @@ async function load() {
     $("#ffrom").value = state.ffrom; $("#fto").value = state.fto; $("#pole").value = String(state.pole); $("#castsec").value = state.castSec; $("#hourval").value = state.hourValue; $("#cookcatch").checked = state.cookCatch;
     $("#from").value = state.from; $("#to").value = state.to;
     $("#patterns").value = state.patterns; $("#time").value = state.time; $("#level").value = state.level; $("#mode").value = state.mode; $("#sellmode").value = state.sell; $("#mining").checked = state.mining; $("#neutral").checked = state.neutral;
+    $("#otOn").checked = state.otOn; $("#otPts").value = String(state.otPts);
     $("#status").innerHTML = `Prices updated <b>${ago(PRICES.updated)}</b> · recipes from client build ${esc(REC.build)}`;
     bind(); render();
   } catch (e) {

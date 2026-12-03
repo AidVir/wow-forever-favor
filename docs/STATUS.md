@@ -8,7 +8,7 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
 
 ## Done
 
-- **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, training
+- **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, the Working Overtime Legacy perk, training
   ranks, tools, stations, pattern sources, owned materials, share link, Auctionator / text export. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
@@ -30,6 +30,7 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
 | Daily reset | 04:00 UTC assumed |
 | Bay of Storms | Base skill 330, no get-aways from 425. The user lost fish at 300 + 133, which the model says can't happen |
 | Ravaged Fishing Pole | +15 in the data; the user saw no boost |
+| Working Overtime (Legacy) | +4% skill-up chance per point, 5 points, added to the chance (beta guides; add vs multiply unknown) |
 
 ## Known limits
 
@@ -45,7 +46,7 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
 Small, and useful without new infrastructure. Scores and details are in IDEAS.md.
 
 1. Share links and shopping-list export on the Favor, Writs and Money pages (leveling has them).
-2. Legacy perks in the leveling planner: Working Overtime, Bartering, Master Chef (check the values in game).
+2. Legacy perks in the leveling planner: Bartering, Master Chef (Working Overtime is done; check the values in game).
 3. Reward goal planner: Favor + reputation + days. It builds on the writs daily route.
 4. Below-vendor-price finder: AH listings cheaper than what a vendor pays.
 5. Move the bot's data off `main`, before adding price charts or other rulesets.
