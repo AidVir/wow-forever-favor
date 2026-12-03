@@ -16,6 +16,9 @@ paths:
   - crafting the intermediate yourself, up to 2 levels deep. `acquire()` returns `cost` (gold) and `cmp` (gold +
     "Time per craft" × intermediate crafts, via `ctx.time`); buy vs craft is decided on `cmp`, and route scoring
     uses `cmp`, so a bolt that saves a few copper over buying it isn't crafted. Step totals stay gold only.
+    `ctx.time` is `craftTime` = max(`INTERMEDIATE_MIN` 1s, Time per craft) in every mode, "Least gold" included (its step
+    scoring has no time, but buying a bolt vs making it from cloth still does). The shopping list says "to make X" (`forTag()`,
+    `e.for` from `applyPlan`) on raw materials the route turns into an intermediate, e.g. Silk Cloth for a Bolt of Silk step.
 - **One-time costs:** a pattern (AH / vendor price) or a trainer recipe fee (`recipe.train`) is paid once,
   on the step that first uses it ("incl. pattern / training"), and spread in scoring over the points the
   recipe got in the first pass (`usage`; 5 before that). Rank fees (`recipes.json` `ranks[prof]`, e.g.

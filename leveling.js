@@ -86,6 +86,7 @@ function levelCap() {
 //   Gold is all it weighs: "Time per craft" is ignored, and a step switch costs BUDGET_SWITCH points' worth (not
 //   AFK_SWITCH) with runs from BUDGET_MIN_RUN points, so short cheap runs such as Bolts of Linen / Mageweave are taken.
 const MAX_CRAFTS_PER_POINT = 3;
+const INTERMEDIATE_MIN = 100; // copper: least an intermediate craft "costs" when deciding buy vs craft
 const BUDGET_CREDIT = 0.7, BUDGET_SWITCH = 3, BUDGET_MIN_RUN = 5;
 const AFK_STICK = 0.45, AFK_MIN_RUN = 15, AFK_HORIZON = 40, AFK_SWITCH = 10, AFK_SLOW = 2, AFK_MERGE = 5, AFK_RISK = 0.1;
 const stickMin = s => 20 + s; // copper per point: 40c at skill 20, 1s 20c at 100, 2s 70c at 250
@@ -129,7 +130,8 @@ function acquire(ctx, id, qty, depth = 0, noAh = false) {
       for (const [rid, rq] of r.reagents) {
         const a = acquire(ctx, rid, rq * crafts, depth + 1);
         if (!a) { cost = null; break; }
-        cost += a.cost; cmp += a.cmp; plan = plan.concat(a.plan);
+        // tag bought / taken parts with the intermediate they make (innermost craft wins): "to make X" on the list
+        cost += a.cost; cmp += a.cmp; plan = plan.concat(a.plan.map(x => x[0] === "craft" || x[4] != null ? x : [x[0], x[1], x[2], x[3], r.item]));
       }
       if (cost != null && (!best || cmp < best.cmp)) best = { cost, cmp, plan };
     }
@@ -407,6 +409,10 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   const demand = new Map(); // reagents this route uses (for the next pass)
   const futureLeft = future ? new Map(future) : null;
   const timeCost = budget ? 0 : Math.max(0, Number(state.time) || 0) * 100; // silver per craft -> copper ("Least gold": gold only)
+  // Buying a reagent vs crafting it (a bolt from cloth) always counts the time per craft, in every mode, and at
+  // least INTERMEDIATE_MIN: a craft that saves a copper over buying isn't worth the clicks. Skill-up steps that
+  // craft bolts are separate and unaffected.
+  const craftTime = Math.max(INTERMEDIATE_MIN, Math.max(0, Number(state.time) || 0) * 100);
 
   // --- inventory: what earlier steps made; later steps use it before buying more ---------------
   // Each lot remembers the sale credit already counted for it, so using it undoes that credit.
@@ -513,12 +519,14 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   // (items from inventory cost no gold, their lost sale credit is handled by takeInv)
   function applyPlan(a, s, user) {
     let invCost = 0;
-    for (const [kind, iid, qq, ic] of a.plan) {
+    for (const [kind, iid, qq, ic, via] of a.plan) { // via: the intermediate this part makes (a bolt from cloth)
       if (kind === "craft") continue;
       if (kind === "inv") { takeInv(iid, qq, user); invCost += ic || 0; continue; }
       if (kind === "ah") consume(book, iid, qq);
       const e = shopping.get(iid) || { id: iid, ah: 0, vendor: 0, pre: 0 };
       e[kind] += qq; if (s < 225) e.pre += qq; // bought before Artisan (level 35)
+      // what it's for: an intermediate made from it, or the step's own craft ("for Bolt of Silk Cloth, 100–118")
+      const forId = via ?? user?.r?.item; if (forId) (e.for ||= new Set()).add(forId);
       shopping.set(iid, e);
     }
     return a.cost - invCost;
@@ -527,7 +535,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   function craft(r, n, s, st) {
     let spent = 0;
     for (let k = 0; k < n; k++) {
-      const ctx2 = { book, makers, skill: s, inv, hasTool, time: timeCost };
+      const ctx2 = { book, makers, skill: s, inv, hasTool, time: craftTime };
       for (const [id, q] of r.reagents) {
         const fromInv = Math.min(q, inv.qty(id)); // what the inventory covers isn't demand for the next pass
         if (q > fromInv) demand.set(id, (demand.get(id) || 0) + q - fromInv);
@@ -566,7 +574,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   const rankFees = []; // [{name, cap, fee}] rank training paid along the route (null = not a trainer fee, e.g. a book)
   if (state.from <= 1 && REC.ranks?.[prof.name]?.Apprentice) total += REC.ranks[prof.name].Apprentice;
   for (let s = Math.max(1, state.from); s < end; ) {
-    const ctx = { book, makers, skill: s, inv, hasTool, time: timeCost };
+    const ctx = { book, makers, skill: s, inv, hasTool, time: craftTime };
     let best = null, bestFast = null, cur = null;
     const cands = []; // every usable recipe at this point (for the step's alternative)
     const prev = steps[steps.length - 1];
@@ -893,6 +901,16 @@ function renderFish(p) {
 // https://github.com/zhaochengw/WOW-AddOns-Classic/tree/HEAD/Auctionator/Source (upstream Auctionator repo is no longer on GitHub).
 let EXPORT = { auc: "", txt: "" };
 const aucTerm = (name, qty) => [`"${name}"`, "", "", "", "", "", "", "", "", "", "", "#", "", qty].join(";");
+// Shopping list: what an item is for, when it's raw material for something the route crafts from it
+// (Silk Cloth -> "for Bolt of Silk Cloth"); reagents used as they are say nothing
+let REAGENT_IDS = { prof: null, ids: new Set() };
+function forTag(e) {
+  // intermediates: things this profession's recipes use as reagents (bolts, bars, thread…)
+  const reag = REAGENT_IDS.prof === state.prof ? REAGENT_IDS.ids
+    : (REAGENT_IDS = { prof: state.prof, ids: new Set(profData().recipes.flatMap(r => r.reagents.map(([id]) => id))) }).ids;
+  const made = [...(e.for || [])].filter(id => id !== e.id && reag.has(id)).map(id => ITEMS[id]?.n).filter(Boolean);
+  return made.length ? `<small>to make ${made.slice(0, 2).map(esc).join(", ")}${made.length > 2 ? "…" : ""}</small>` : "";
+}
 function shopExport(shop, listName) {
   const name = id => ITEMS[id]?.n;
   // "^", ";" and line breaks are the format's separators, so keep them out of names.
@@ -1092,7 +1110,7 @@ function render() {
   const shop = p.shopping.filter(e => e.ah || e.vendor).sort((a, b) => (b.ah + b.vendor) - (a.ah + a.vendor));
   // Artisan (past 225) needs level 35, so say how much of each item is needed before that.
   const split = state.from < 225 && p.steps.some(st => st.to > 225);
-  $("#shop").innerHTML = shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} before skill 225` : "only after 225"}</small>` : ""}</td>
+  $("#shop").innerHTML = shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${forTag(e)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} before skill 225` : "only after 225"}</small>` : ""}</td>
       <td class="num">${e.ah ? e.ah.toLocaleString("en-GB") : ""}</td><td class="num">${e.vendor ? e.vendor.toLocaleString("en-GB") : ""}</td>
       <td class="num">${e.ah ? `${listed(makeBook(PRICES, state.faction, state.neutral), e.id).toLocaleString("en-GB")} listed` : `vendor ${gold(ITEMS[e.id]?.v)}`}</td></tr>`).join("");
   const last = p.steps.length ? Math.min(p.steps[p.steps.length - 1].to, state.to) : state.from;
