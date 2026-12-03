@@ -13,7 +13,7 @@ const state = {
   time: store.get("lv:time", 5),
   level: store.get("lv:level", 60),
   // route shape: "afk" = fewer, longer steps (big batches); "profit" = cheapest recipe at every point
-  mode: (v => ["afk", "profit", "quick"].includes(v) ? v : "afk")(store.get("lv:mode", "afk")),
+  mode: (v => ["afk", "profit", "quick", "budget"].includes(v) ? v : "afk")(store.get("lv:mode", "afk")),
   sell: (v => ["ah", "vendor", "none"].includes(v) ? v : "ah")(store.get("lv:sell", "ah")),
   wait: (v => [1, 3, 7].includes(v) ? v : 3)(store.get("lv:wait", 3)),
   mining: store.get("lv:mining", false),
@@ -61,7 +61,7 @@ function levelCap() {
   const trained = RANKS.filter(k => state.level >= k.level).length; // ranks are in level order
   return [75, 150, 225, 300][trained];
 }
-// Three route modes ("Route" control, state.mode):
+// Four route modes ("Route" control, state.mode):
 // - "profit": the cheapest recipe at every skill point, switching freely, slow recipes allowed.
 // - "afk" (default): fewer, longer steps, for queueing big batches.
 //   * Recipes needing more than MAX_CRAFTS_PER_POINT crafts per point are skipped while a faster one exists
@@ -77,7 +77,12 @@ function levelCap() {
 //     switch penalty (found in the first pass, applied in the second: `merge`).
 // - "quick" ("Fast AH sales"): the "afk" route shape, but always selling on the AH, counting only what sells
 //   within a day at an undercut price, and preferring crafts that sell fastest (see QUICK_DAYS).
+// - "budget" ("Least gold"): the "afk" route shape, but recipes are scored by what their materials cost, with
+//   only BUDGET_CREDIT of the sale credit counted, so the route spends as little as it can and, among recipes
+//   with similar material costs, still picks the one that sells best. Making an intermediate a later step
+//   needs keeps its full value (it saves buying it). The summary shows the gold you need to start.
 const MAX_CRAFTS_PER_POINT = 3;
+const BUDGET_CREDIT = 0.7;
 const AFK_STICK = 0.45, AFK_MIN_RUN = 15, AFK_HORIZON = 40, AFK_SWITCH = 10, AFK_SLOW = 2, AFK_MERGE = 5, AFK_RISK = 0.1;
 const stickMin = s => 20 + s; // copper per point: 40c at skill 20, 1s 20c at 100, 2s 70c at 250
 // Before the route is known, a pattern's price is spread over this many points.
@@ -370,7 +375,7 @@ function fishRoute(sales, want, cookWant = null) {
 // `opts.mode`: "afk" or "profit" (see AFK_STICK; render() also plans "profit" to compare). `opts.merge`: skill
 // point -> recipe id, from the first pass: points of a tiny step that a neighbouring step's recipe takes over.
 function plan(future = null, usage = null, cookWant = null, { mode = state.mode, merge = null, sell = null } = {}) {
-  const afk = mode !== "profit", quick = mode === "quick"; // "quick" uses the "afk" step machinery
+  const afk = mode !== "profit", quick = mode === "quick", budget = mode === "budget"; // "quick" and "budget" use the "afk" step machinery
   sell = quick ? "ah" : sell ?? state.sell;
   const trace = afk ? new Map() : null; // skill point -> {runs: recipe id -> cost per point, penalty} (for merging)
   const spread = r => Math.max(1, usage ? usage.get(r.id) ?? ONCE_SPREAD : ONCE_SPREAD);
@@ -444,6 +449,8 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       back = sell === "ah" && v.onAh > 0 ? v.ah / n : Math.min(v.vendor / n, cost * 0.75);
       // "quick": gold that comes back later is worth less; QUICK_SLOW of the AH sale per day it takes to sell
       if (quick && v.onAh > 0) back -= v.onAh * v.unit * QUICK_SLOW * v.days / n;
+      // "budget": material cost leads, sales count only BUDGET_CREDIT
+      if (budget) back *= BUDGET_CREDIT;
     }
     const left = r.item ? futureLeft?.get(r.item) || 0 : 0;
     if (left > 0) {
@@ -704,6 +711,16 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       if (pick) for (const k of pick.pts) mergeOut.set(k, pick.id);
     });
   }
+  // Gold you need on hand: costs are paid as the route goes (rank fees when it reaches their cap), and each
+  // step's sales (in the selling mode) come back before the next step starts. The highest point is the start-up gold.
+  let peak = REC.ranks?.[prof.name]?.Apprentice && state.from <= 1 ? REC.ranks[prof.name].Apprentice : 0, cash = peak;
+  const feesLeft = rankFees.filter(f => f.fee);
+  for (const st of steps) {
+    while (feesLeft.length && st.from >= feesLeft[0].cap) cash += feesLeft.shift().fee;
+    cash += st.cost; peak = Math.max(peak, cash);
+    cash -= sell === "ah" ? st.ah : sell === "vendor" ? st.vendor : 0;
+  }
+  for (const f of feesLeft) { cash += f.fee; peak = Math.max(peak, cash); }
   const sellList = [...sales.made.entries()].filter(([, m]) => m > 0).map(([id, made]) => {
     const n = sales.sold.get(id) || 0, unit = sales.ahUnit(id), vend = ITEMS[id]?.s || 0;
     return { id, made, n, unit, vend, stat: sales.stat(id), value: n * (unit || 0) + (made - n) * vend };
@@ -731,7 +748,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       }
     }
   }
-  return { fish, fishWant, merge: mergeOut, steps, shopping: [...shopping.values()], total, resaleVendor, resaleAh, ahIncome, vendorRest, rate: sales.rate, sell, stuck, capped, rankFees, feeOf, book, sellList, salesInfo: sales.info, stat: sales.stat, trend: sales.trend, supplyDays: sales.supplyDays, demand,
+  return { fish, fishWant, merge: mergeOut, steps, shopping: [...shopping.values()], total, peak: fish ? total : peak, resaleVendor, resaleAh, ahIncome, vendorRest, rate: sales.rate, sell, stuck, capped, rankFees, feeOf, book, sellList, salesInfo: sales.info, stat: sales.stat, trend: sales.trend, supplyDays: sales.supplyDays, demand,
     usage: steps.reduce((m, st) => m.set(st.r.id, (m.get(st.r.id) || 0) + (st.to - st.from)), new Map()) };
 }
 
@@ -909,9 +926,11 @@ function render() {
     const q1 = plan(null, null, null, { mode, sell });
     const q = plan(q1.demand, q1.usage, q1.fishWant, { mode, sell, merge: q1.merge });
     [BAGS, BOOK0] = keep;
-    return { extra: netOf(q) - netOf(p), steps: q.steps.length };
+    return { extra: netOf(q) - netOf(p), steps: q.steps.length, peak: q.peak };
   };
   const vsProfit = state.mode === "afk" ? compare("profit", t0) : null;
+  // "Least gold": what the default route would need to start and net, for the "Gold to start" cell
+  const budgetMode = state.mode === "budget", vsAfk = budgetMode ? compare("afk", t0) : null;
   // "Fast AH sales" compares with both other modes (four passes) after the page has drawn the route
   if (quickMode && !fishOnly) setTimeout(() => {
     if (token !== CMP_TOKEN) return; // settings changed since
@@ -947,7 +966,11 @@ function render() {
       ${rest.map(x => `<div><span class="eyebrow">${x.small}</span><b>${x.val}</b><small>${x.sub}</small></div>`).join("")}
       ${fishOnly ? "" : `<div><span class="eyebrow">Steps</span><b>${p.steps.length}</b><small>${state.mode === "profit" ? "cheapest recipe at every point"
         : quickMode ? "fewer, longer steps that sell fast"
+        : budgetMode ? "cheapest materials, then best resale"
         : vsProfit ? (vsProfit.extra > 0 ? `${gold(vsProfit.extra)} more than` : "no dearer than") + ` "Most profit" (${vsProfit.steps} steps)` : "fewer, longer steps"}</small></div>
+      ${fishOnly ? "" : `<div><span class="eyebrow">Gold to start</span><b>${gold(p.peak)}</b><small>${vsAfk
+        ? `vs ${gold(vsAfk.peak)} "Fewer, longer steps" (${vsAfk.extra > 0 ? `nets ${gold(vsAfk.extra)} more` : "nets no more"})`
+        : sell === "none" ? "everything you buy" : "most gold out at once, selling each step before the next"}</small></div>`}
       ${quickMode && !fishOnly ? `<div id="vsOther" hidden></div>` : ""}
       <div><span class="eyebrow">Crafts</span><b>${p.steps.reduce((a, s) => a + s.crafts, 0).toLocaleString("en-GB")}</b></div>
       <div><span class="eyebrow">${combined ? "Cooking" : "Skill"}</span><b>${state.from} → ${p.stuck ? p.stuck.s : p.capped ?? state.to}</b></div>`}
@@ -1218,7 +1241,7 @@ function applyHash() {
   put("faction", pick("f", ["alliance", "horde"]), "faction");
   put("level", num("lvl", 1, 60)); put("time", num("t", 0, 1e6, false));
   const w = num("wait", 1, 7); put("wait", [1, 3, 7].includes(w) ? w : null);
-  put("mode", pick("m", ["afk", "profit", "quick"])); put("mining", bool("mine")); put("neutral", bool("bw"), "neutral");
+  put("mode", pick("m", ["afk", "profit", "quick", "budget"])); put("mining", bool("mine")); put("neutral", bool("bw"), "neutral");
   put("ffrom", num("ff", 1, 299)); put("fto", num("ft", 2, 300));
   const pole = num("pole", 0, 35); put("pole", POLES.includes(pole) ? pole : null);
   put("castSec", num("cast", 5, 40)); put("hourValue", num("hv", 0, 1e6, false)); put("cookCatch", bool("cook"));

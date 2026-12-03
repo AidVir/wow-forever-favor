@@ -53,6 +53,15 @@ paths:
     - Measured 1–300 (EU PvP, Horde, AH): median step sells in 0–6 h (afk 1–24 h, profit 0–39 h), spends
       less up front (Tailoring 473g vs afk 812g, Leatherworking 530g vs 1,257g) and nets less (Tailoring −154g vs
       −51g, Blacksmithing −171g vs +16g; Alchemy / Cooking about equal), 9–15 steps.
+  - `budget` ("Least gold (cheapest materials)"): the `afk` machinery (`afk` is true for it), but `credit()` counts only
+    `BUDGET_CREDIT` (0.7) of the sale credit (the `futureLeft` intermediate value stays full: it saves buying), so material
+    cost leads and resale breaks ties. Uses the chosen selling mode. The summary's "Gold to start" cell then also shows
+    what `afk` would need and how much more it nets (`compare("afk")`, skipped when slow).
+    - Measured 1–225 (EU PvP, Horde, AH, 2026-12-03), budget vs afk materials / AH net: Tailoring 100g / +10g vs 146g / +28g,
+      Blacksmithing 107g / +7g vs 203g / +46g, Leatherworking 61g / −4g vs 83g / +5g, Alchemy about equal. Weight 0.3
+      spent ~25% less again but lost 20–50g; 0.7 was the balance.
+- **Gold to start** (`plan().peak`, every mode but Fishing): the most gold out at once, paying each step's cost (and rank
+  fees at their cap) and getting its sales in the selling mode back before the next step. Optimistic for slow AH sales.
 - **Training ranks:** `RANKS` (75/150/225 caps, skill 50/125/200, level 10/20/35). Steps break at each
   cap, a "Train X" row is shown with `TRAINERS` (Forever Expert/Artisan trainers per faction), and
   "Character level" ends the route at the last rank that level can train. The shopping list says how

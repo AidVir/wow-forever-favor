@@ -8,7 +8,7 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
 
 ## Done
 
-- **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Three route modes, training
+- **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, training
   ranks, tools, stations, pattern sources, owned materials, share link, Auctionator / text export. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
