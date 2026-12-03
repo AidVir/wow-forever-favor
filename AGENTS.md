@@ -59,7 +59,9 @@ The preview proxies `prices.json` and `sales.json` live from GitHub; `--local-da
 yourself, then say that it is pushed. The user wants no "Should I push?" question.
 
 1. `node --check` the touched scripts.
-2. Load every page your change can affect: no console errors, phone width, dark and light.
+2. Load every page your change can affect: no console errors, phone width, dark and light. Then use it as a
+   player would: can they act on every number (how many, what price, where), and does the advice still make
+   sense with thin data (nothing listed, no sales history)? Claude Code runs subagents for this (`CLAUDE.md`).
 3. Update `docs/STATUS.md`, and the rules file if behaviour changed. `money.html` also explains its rules on
    the page: change both together.
 4. The bot commits to `main` about hourly, so run `git fetch` and `git merge origin/main` before pushing.

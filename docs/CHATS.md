@@ -1,6 +1,6 @@
 # Working in separate chats
 
-Use one chat per task. `AGENTS.md` loads in every Claude Code chat opened in this folder, and the details for an
+Use one chat per task. In Claude Code, cheap subagents (`code-checker`, `page-tester`, `user-reviewer`) check each change before it is pushed; see `CLAUDE.md`. `AGENTS.md` loads in every Claude Code chat opened in this folder, and the details for an
 area load when its files are opened. A new chat doesn't need the old one's history.
 
 ## Which chat for what
