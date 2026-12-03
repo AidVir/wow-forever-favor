@@ -1,8 +1,17 @@
 # Ideas: what to build next
 
-Written 2026-11-08, four days after WoW Forever launched. This is a proposal list. Nothing in it is
-built yet. A **Money making** page (gold from professions) is being built in parallel, so ideas
-that overlap with it are marked and kept narrow.
+Written 2026-11-08, four days after WoW Forever launched. The text below is the original proposal.
+
+**Built since then** (as of 2026-12-03; what's next is in [STATUS.md](STATUS.md)):
+
+| Idea | State |
+|---|---|
+| 1 Share link + export | Leveling page only (share link, Auctionator and text export, no CSV) |
+| 2 Legacy perks + owned materials | Owned materials done, perks not |
+| 6 Trainer fees | Done |
+| 10 Market overview | Partly: item lookup on Money making, only for items the bot scans |
+| Money making page | Done |
+| Everything else | Not built |
 
 **How each idea is scored**
 - **Value**, 1–5: how many players it helps × how often they come back × how hard the question is

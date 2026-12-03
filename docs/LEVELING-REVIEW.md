@@ -2,7 +2,7 @@
 
 Reviewed 2026-11-09. This compares the routes our planner (`index.html` / `leveling.js`) produces
 with the written WoW Forever leveling guides that exist so far. It ends with suggested changes, in
-priority order. Nothing in it is implemented yet.
+priority order. All of them are done since 2026-11-21, except Merchant's Favor recipe sources (see the Status column).
 
 ## Sources
 

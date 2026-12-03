@@ -1,0 +1,119 @@
+---
+paths:
+  - "leveling.js"
+  - "index.html"
+  - "scripts/check-guides.mjs"
+  - "scripts/learn-levels.mjs"
+  - "docs/guide-*.json"
+---
+
+# Leveling planner (leveling.js)
+
+- **Per-point greedy route.** For each skill point it picks the recipe with the lowest expected cost.
+- **Reagent cost** is the cheapest of three options:
+  - vendor,
+  - AH (listings are consumed from the order book as they are bought),
+  - crafting the intermediate yourself, up to 2 levels deep.
+- **One-time costs:** a pattern (AH / vendor price) or a trainer recipe fee (`recipe.train`) is paid once,
+  on the step that first uses it ("incl. pattern / training"), and spread in scoring over the points the
+  recipe got in the first pass (`usage`; 5 before that). Rank fees (`recipes.json` `ranks[prof]`, e.g.
+  Journeyman 5s, Expert 50s, Artisan 5g; Cooking / First Aid higher ranks are books, no fee) are paid
+  when the route reaches 75 / 150 / 225 and shown on the training rows. A time cost per craft is added (default 5s).
+- **Route modes** ("Route" select `#mode`, `state.mode`, saved as `lv:mode`, link key `m`; `plan(…, {mode, merge, sell})`;
+  constants near the top of `leveling.js`):
+  - `profit` ("Most profit"): the cheapest `per` at every point, switching freely, slow recipes allowed.
+  - `afk` ("Fewer, longer steps", default, for crafting big batches AFK):
+    - slow recipes (> `MAX_CRAFTS_PER_POINT` 3 crafts per point) are skipped while a fast one costs at most
+      `AFK_SLOW` (2×) as much;
+    - candidates are scored by `avg` = cost per point over the run they can still cover (`reach()`: until
+      slow, at most `AFK_HORIZON` 40 points), buying the run's reagents from the order book at once (run
+      shortened when the AH runs out) and counting AH credit `AFK_RISK` (10%) lower, plus a switch penalty
+      `AFK_SWITCH` (10) × `scale` (cheapest gross cost per point there, at least `stickMin(skill)`) ÷ run length;
+    - the current recipe stays until it gets slow, unless another saves > `AFK_STICK` (45%) × `scale` per
+      point, lasts `AFK_MIN_RUN` (15) points (or as long as the current one) and saves more than the penalty;
+    - steps under `AFK_MERGE` (5) points: pass 1 returns `merge` (skill point → neighbour recipe id) when the
+      step before/after can cover them for less than the penalty; pass 2 crafts that recipe there.
+  - Measured 1–300 on EU PvP data (AH mode, steps incl. rank splits): afk 9–16 steps vs profit 11–32; afk
+    costs 5–12% more in "ignore sales" mode. `render()` also plans `profit` (2 more passes, skipped when the
+    shown passes took over 300 ms) and shows the difference under "Steps" in the summary.
+  - `quick` ("Fast AH sales (sell within a day)"): the `afk` machinery (`afk` is true for it), but planned for getting
+    gold back within a day. Constants `QUICK_*` next to `CROWD_DAYS`; `saleModel(book, quick)`:
+    - always sells on the AH (`sellMode()`; `plan` returns `sell`); "Plan the route for" and "Time to sell" are
+      disabled and show AH / 1 day (`#quickHint` explains), the saved `lv:sell` / `lv:wait` stay untouched;
+    - AH credit only for what sells within `QUICK_DAYS` (1): `rate(id)` = units off the AH per day × `QUICK_SHARE` (0.5),
+      × `QUICK_CROWD` (1) ÷ days of supply above 1 day, 0 above `QUICK_MAX_SUPPLY` (4) days or under `QUICK_MIN_SALES`
+      (2) a day; before `MIN_HOURS`, `QUICK_ABSORB` (10%) of what's listed. Price `QUICK_UNDERCUT` (3%) under
+      min(cheapest, avg sold), projected ¾ day, × 0.95. The rest is vendored;
+    - scoring only: an AH sale loses `QUICK_SLOW` (40%) per day it takes to sell (`value().days`, after what the route
+      already sells of it), so among similar costs the faster-selling craft wins; `AFK_RISK` still applies;
+    - each step row says how soon its output sells (`sellSpeed()`: "sells on the AH in ~6 h" / "N of M … vendor
+      the rest" / "vendor it"), the sell list shows hours; the summary splits AH-within-a-day income
+      (`p.ahIncome`) and vendor (`p.vendorRest`), and after drawing (`setTimeout`, `CMP_TOKEN`) plans `profit` and
+      `afk` on the AH over "Time to sell" for the "Waiting N days to sell" cell (`#vsOther`).
+    - Measured 1–300 (EU PvP, Horde, AH): median step sells in 0–6 h (afk 1–24 h, profit 0–39 h), spends
+      less up front (Tailoring 473g vs afk 812g, Leatherworking 530g vs 1,257g) and nets less (Tailoring −154g vs
+      −51g, Blacksmithing −171g vs +16g; Alchemy / Cooking about equal), 9–15 steps.
+- **Training ranks:** `RANKS` (75/150/225 caps, skill 50/125/200, level 10/20/35). Steps break at each
+  cap, a "Train X" row is shown with `TRAINERS` (Forever Expert/Artisan trainers per faction), and
+  "Character level" ends the route at the last rank that level can train. The shopping list says how
+  much is needed before 225 (Artisan needs level 35).
+- **Tools:** `recipe.tools` = required tool categories (from the client's `SpellTotems`); top-level
+  `recipes.json` `tools.categories[c] = {n, ok:[itemIds that satisfy it]}`, `tools.items[id] = {cat, bop, vendor, lvl?, skill?, sk?}`
+  (`lvl` = required character level, `sk` + `skill` = required profession and rank, from the client's ItemSparse /
+  SkillLine, e.g. Mithril Blacksmith Hammer: level 34, Blacksmithing 195).
+  The route gets each tool once, the first time a step needs it (`toolsNeeded` / `toolGet`): vendor
+  (`VENDOR_TOOLS` in `scripts/client-extras.mjs`), AH (not for BoP rods) or crafted with this profession
+  (`acquire` only crafts recipes learnable at that step's skill). `toolUsable()` skips tools above the
+  "Character level" or needing another profession / more skill than the step has.
+  Its cost is amortised like a pattern; the step shows "first: buy/craft X".
+- **Stations:** "Crafting stations I can use" (`stationsFor()`) lists only stations (`recipe.needs`) of recipes the
+  route could use: this profession's recipes allowed by "Recipes I can use" that give skill-ups inside the range,
+  plus the recipes (this profession up to the end skill, Mining with "I can smelt bars") making their reagents or
+  tools, two levels deep. No stations: the control is hidden. `stationsOff` stays saved, but only blocks recipes
+  while that station is listed (`SHOWN_STATIONS`).
+- **Inventory:** step outputs go into lots (`lots`, `takeInv`); later steps use them before buying
+  (`acquire` takes `ctx.inv`, valued at the sale credit you give up). Using an item undoes its sale
+  credit, so totals stay cash-correct. Steps show "keep N for later" / "uses N from earlier steps".
+- **Two passes:** `render()` calls `plan(plan().demand)`. The second pass credits crafting a reagent
+  the first pass needed at 90% of what buying it costs (`replaceUnit`, up to the remaining demand), so
+  intermediates get made early for skill points, as guides do with bolts / grinding stones / powder.
+- **Alternatives:** every usable recipe at a skill point is a candidate (`cands`); the step keeps the
+  runner-up at its first point (a fast one in `afk` mode) and adds up
+  `(alt.run − best.run)` over the points where it still works (`run` = per-point cost without the
+  one-time pattern/tool cost, shown separately). `altFact()` renders it; "Use it instead" excludes
+  the step's recipe (same as ✕).
+- **Pattern sources:** `recipe.src` = `{k:"vendor", npc, cost, faction}` | `{k:"quest", quest}` |
+  `{k:"drop", from}` | `{k:"new"}` (Forever-only, not in Classic data), from wow-classic-items.
+  "Recipes I can use" (listed first = default): `buyable` (AH / vendor / quest), `vendor`, `trainer`,
+  `all` (every pattern owned, unknown ones free; an old saved `all` is moved to `buyable` once via
+  `lv:patternsV2` / `mm:patternsV2`); `vendor` = vendor + quest patterns, no drops. `scripts/client-extras.mjs` writes `tools`
+  and `src` without Blizzard credentials (`node scripts/client-extras.mjs`); `build-recipes.mjs` runs it too.
+- **Learn skill:** trainer recipes use Classic's learn skill shifted by how far Forever moved the
+  yellow threshold (`scripts/learn-levels.mjs`, also used by `build-recipes.mjs`). Run
+  `node scripts/learn-levels.mjs` to re-apply it to `recipes.json` without Blizzard credentials.
+- **Resale of crafted items:** `saleModel()`.
+  - **With 6+ hours of sales history:** sell up to `perDay × waitDays × 50%` on the AH. The price is
+    the lower of the cheapest listing and the average sold price, projected to mid selling time
+    (`wait/2 + 0.5` days) when falling, times 0.95 (the AH cut). Above `CROWD_DAYS` (2) days of supply
+    listed, your 50% share shrinks in proportion. The sell list shows trends and crowded markets; the
+    page checks for new prices every 10 minutes and offers "Re-plan with them" (it never re-plans by itself).
+  - **Before that:** fall back to up to 25% of the currently listed units, at the cheapest listing.
+  - **The rest** is vendored. Vendor credit is capped at 75% of cost in route scoring.
+- **Scoring of profitable crafts:** a craft that makes money is scored by its profit per craft, not
+  divided by its skill-up chance. Otherwise low-chance crafts win.
+- **Materials I already have** (`lv:owned`, a textarea under More options): `parseOwned()` reads
+  `20x Linen Cloth` / `Linen Cloth x20` / `Linen Cloth 20` / `20 Linen Cloth` lines (case-insensitive item
+  names from `recipes.json`; a duplicate name prefers the id recipes use). `seedOwned()` puts them first in
+  `lots` as free lots (`owned: true`, no sale credit, so `takeInv` skips `unsell`); steps show "uses N from
+  your bags", `renderOwned()` adds "have N" to the shopping list and lists unmatched lines under the box.
+- **Share link:** `planHash()` puts the settings in the URL hash (`#p=Tailoring&from=1&to=300&sell=ah&pat=…&f=…
+  &lvl=…&t=…&wait=…&m=afk|profit|quick&mine=…&bw=…`, fishing `ff ft pole cast hv cook` in fishing modes, `ex` excluded
+  recipe ids, `own=id x qty` joined by `.` when under 600 chars). `applyHash()` on load overrides and saves
+  the settings (a link without `own` keeps the reader's own list; without `ex`, nothing is excluded);
+  `syncHash()` in `render()` keeps the address current with `history.replaceState` once a plan hash exists or
+  after the first change. Crafting stations aren't in the link. "Copy link to this plan" copies it.
+- **Sign convention in the UI:** profit is `+` (green, `.pos`) and loss is `−` (red, `.neg`), via
+  `pl()`. Plain costs stay unsigned.
+- **Shopping-list export:** `shopExport()` builds an Auctionator import string (`WFF <Profession> <from>-<to>^"Item";;;;;;;;;;;#;;qty^…`,
+  AH items only, exact names + quantity; format from Auctionator's `ImportExport.lua` / `Search/Advanced.lua`) and
+  a plain "20x Item" text (vendor items marked); "Copy for Auctionator" / "Copy as text" and a textarea in `details.export`.

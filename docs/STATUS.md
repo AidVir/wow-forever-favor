@@ -1,0 +1,52 @@
+# Status
+
+Update this at the end of every chat that changes something. Keep it short: history is in git, reasons are in
+[DECISIONS.md](DECISIONS.md), and ideas with scores are in [IDEAS.md](IDEAS.md).
+
+Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to December 1
+(`data/fishing.json` zone names still come from 1.60.1.70862).
+
+## Done
+
+- **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Three route modes, training
+  ranks, tools, stations, pattern sources, owned materials, share link, Auctionator / text export. All 10 changes
+  in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
+- **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
+- **Writs:** 150 writs ranked by gold per 100 reputation.
+- **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
+- **Price bot:** hourly snapshots, listings off the AH, 7-day trends, for the EU PvP houses.
+
+## In progress
+
+- **Writs daily route** (started 2026-12-03): the cheapest writs grouped by turn-in place, in a fast order.
+
+## Not verified in game
+
+| What | Now in the data |
+|---|---|
+| Wool Cloth in a Journeyman Textiles crate | 40 (the client label says 20) |
+| Artisan crate Favor | 20 / 40, estimates |
+| Writ daily limit | Once per writ per day (the user says so too); one guide says one per rank |
+| New reagent counts for Skywall Souffle, Pincer Bites, SAF-T Tabs, SAF-T Copper Bomb | 1 each; Blizzard gave no number |
+| Auctionator import string in the Forever client | Format taken from Auctionator's source |
+| Bay of Storms | Base skill 330, no get-aways from 425. The user lost fish at 300 + 133, which the model says can't happen |
+| Ravaged Fishing Pole | +15 in the data; the user saw no boost |
+
+## Known limits
+
+- Thin markets: some leveling routes stop before 300 when the AH runs out of a reagent.
+- AH resale is an estimate: cancelled listings count like bought ones, and the leveling page doesn't model
+  deposits or undercutting (Fast AH sales assumes a 3% undercut).
+- Trainer prices and Forever learn skills come from Wowhead (`data/trainer.json`); refresh by hand after a patch.
+- Some vendor prices come from Classic data.
+- `update-client.mjs` adds no new recipes. That needs `build-recipes.mjs` with Battle.net credentials.
+
+## Suggested next
+
+Small, and useful without new infrastructure. Scores and details are in IDEAS.md.
+
+1. Share links and shopping-list export on the Favor, Writs and Money pages (leveling has them).
+2. Legacy perks in the leveling planner: Working Overtime, Bartering, Master Chef (check the values in game).
+3. Reward goal planner: Favor + reputation + days. It builds on the writs daily route.
+4. Below-vendor-price finder: AH listings cheaper than what a vendor pays.
+5. Move the bot's data off `main`, before adding price charts or other rulesets.
