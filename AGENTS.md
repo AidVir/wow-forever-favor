@@ -10,7 +10,7 @@ No framework, bundler or npm dependencies: plain HTML, ES modules and Node scrip
 |---|---|---|
 | Profession leveling (home page) | `index.html`, `leveling.js`, `fishing.js` | Cheapest 1–300 route, with vendor vs AH resale |
 | Merchant's Favor | `favor.html`, `app.js` | Cheapest Waylaid Crate to fill (gold per Favor), goal planner |
-| Craftsman's Writs | `writs.html`, `writs.js` | 150 writs ranked by gold per 100 reputation |
+| Craftsman's Writs | `writs.html`, `writs.js`, `writ-route.js` | 150 writs ranked by gold per 100 reputation, daily hand-in route |
 | Money making | `money.html`, `money.js`, `money.css`, `fishing.js` | Crafts and fishing spots by profit per day, item lookup |
 
 ## Read before you change something
@@ -21,6 +21,7 @@ No framework, bundler or npm dependencies: plain HTML, ES modules and Node scrip
 | Leveling planner | [.claude/rules/leveling.md](.claude/rules/leveling.md) |
 | Fishing (both pages) | [.claude/rules/fishing.md](.claude/rules/fishing.md) |
 | Money making | [.claude/rules/money.md](.claude/rules/money.md) |
+| Writs page, daily route | [.claude/rules/writs.md](.claude/rules/writs.md) |
 | Crates, writs, skill-up rules | [.claude/rules/game-rules.md](.claude/rules/game-rules.md) |
 | Price bot, recipes, a game patch | [.claude/rules/data-pipeline.md](.claude/rules/data-pipeline.md) |
 | HTML, CSS, tables | [.claude/rules/pages.md](.claude/rules/pages.md) |
@@ -32,7 +33,7 @@ No framework, bundler or npm dependencies: plain HTML, ES modules and Node scrip
 
 - **Never edit by hand** (the price bot writes them): `data/prices.json`, `data/sales.json`, `data/trends.json`.
 - **Generated:** `data/recipes.json` (`build-recipes.mjs`, `update-client.mjs`, `client-extras.mjs`) and
-  `data/fishing.json` (`build-fishing.mjs`). Change the script, then run it.
+  `data/fishing.json` (`build-fishing.mjs`), `data/writ-turnins.json` (`build-writ-turnins.mjs`). Change the script, then run it.
 - **By hand:** `data/crates.js`, `data/writs.js`, `data/trainer.json`, `data/houses.json`.
 - **Shared by every page:** `common.js` and `style.css`. Check all four pages after touching them.
 - Class names are generated in JS. Search the JS before renaming one.

@@ -66,6 +66,22 @@
     </details>
   </section>
 
+  <section class="panel" aria-labelledby="routeHead">
+    <div class="panel-head">
+      <div>
+        <h2 id="routeHead">Daily route</h2>
+        <p>The cheapest writs to hand in today, in the order that takes the least time.</p>
+      </div>
+    </div>
+    <div class="controls rt-controls">
+      <div class="ctl"><label for="rtGoal">Reputation today</label><select id="rtGoal"><option>300</option><option>500</option><option>750</option><option>1000</option><option>1500</option><option>2000</option><option>3000</option></select></div>
+      <div class="ctl"><label for="rtStart">Start in</label><select id="rtStart"></select></div>
+      <div class="ctl ctl-num"><label for="rtLevel">Character level</label><input id="rtLevel" type="number" min="10" max="60" step="1"></div>
+      <div class="ctl ctl-num"><label for="rtHour">An hour is worth (gold)</label><input id="rtHour" type="number" min="0" max="1000" step="1"></div>
+    </div>
+    <div id="route"></div>
+  </section>
+
   <section class="panel">
     <div class="panel-head">
       <div>
@@ -84,6 +100,15 @@
       </table>
     </div>
   </section>
+
+  <details class="explain">
+    <summary>How the daily route works</summary>
+    <p><b>What it picks.</b> It uses the prices, faction, professions and AH settings above. It looks for the set of writs that reaches your reputation goal with the lowest total of gold plus time, counting your time at "An hour is worth". A far-away stop is only included when its writs are cheap enough to pay for the trip. A higher value gives fewer, closer stops; 0 ignores travel. It is a good route found by trying many combinations, not a proven best one.</p>
+    <p><b>Time is an estimate.</b> Flights: the length of the flight path in the game client at 32 yards a second, plus 30 seconds per flight. Boats and zeppelins: half a round of waiting plus the ride, from the client's ship paths at 30 yards a second. On the ground: straight-line distance × 1.3 inside a zone or × 1.5 into the next zone, at 7 yards a second on foot and 60% faster from level 40 (Apprentice Riding; the 100% mount is not assumed). Hills, fights, other players and swimming aren't counted, so a short ride over a mountain can take longer. 20 seconds per hand-in.</p>
+    <p><b>Assumptions.</b> You know all your faction's flight paths. Everything is bought or crafted before you leave the start, and the route ends at the last NPC (use your hearthstone home). Class portals, the Deeprun Tram, hearthstone stops in between and the Powderfuse Port flight master aren't used. Zones made for a higher level than yours are left out.</p>
+    <p><b>Where the turn-ins come from.</b> NPC and coordinates for 94 writs are from their <a href="https://foreverchanges.pro/quests/crafting">foreverchanges.pro</a> quest pages, recorded in game by players. For 46 more they come from the <a href="https://github.com/emsw0rth/craftmanshelper">Craftman's Helper</a> addon (marked "1 source"). The other 10, all Artisan, aren't published anywhere we found and are never in a route. Writs open to both factions are assumed to end at the same NPC for both.</p>
+    <p><b>Done today.</b> Your first tick keeps the route as it is until the daily reset. The reset time for Forever isn't documented; 04:00 UTC (listed for EU retail) is assumed. Ticks are saved in this browser only.</p>
+  </details>
 
   <details class="explain notes">
     <summary>How Craftsman's Writs work</summary>
