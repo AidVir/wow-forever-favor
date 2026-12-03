@@ -59,7 +59,7 @@ paths:
     `BUDGET_CREDIT` (0.7) of the sale credit (the `futureLeft` intermediate value stays full: it saves buying), so material
     cost leads and resale breaks ties. Uses the chosen selling mode. The summary's "Gold to start" cell then also shows
     what `afk` would need and how much more it nets (`compare("afk")`, skipped when slow).
-    Gold only: `timeCost` is 0 (the "Time per craft" input is disabled), the switch penalty is `BUDGET_SWITCH` (3) ×
+    Gold only: `timeCost` is 0 (the "Time per craft" input stays editable and keeps its value for the other routes), the switch penalty is `BUDGET_SWITCH` (3) ×
     scale and a new recipe needs `BUDGET_MIN_RUN` (5) points, so short cheap runs (Bolt of Linen / Silk / Mageweave,
     whose bolts later steps use) are taken. Before this (time 5s, switch 10, min run 15) budget never made bolts.
     Measured 1–300 Tailoring (EU PvP, Horde, AH, 2026-12-04): budget 406g materials / −101g AH net, 17 steps; afk

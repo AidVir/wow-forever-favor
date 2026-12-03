@@ -971,7 +971,7 @@ function render() {
   $("#sellmode").disabled = $("#wait").disabled = quickMode;
   $("#sellmode").value = sell; $("#wait").value = quickMode ? "1" : String(state.wait);
   $("#quickHint").hidden = !quickMode;
-  $("#time").disabled = budgetMode; // "Least gold" weighs gold only
+  // "Least gold" weighs gold only, but the time box stays editable: the value is kept for the other routes
   // The answer for the chosen selling mode is the big number; the other totals sit beside it.
   const sums = {
     none: { big: `Materials${state.patterns !== "trainer" ? " + patterns" : ""} cost`, small: "Materials", val: pl(-p.total), sub: "what you spend" },
