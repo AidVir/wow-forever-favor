@@ -11,7 +11,7 @@ area load when its files are opened. A new chat doesn't need the old one's histo
 | Fishing | `fishing.js`, `data/fishing.json`, `scripts/build-fishing.mjs` | `leveling.js`, `money.js` |
 | Money making | `money.html`, `money.js`, `money.css` | `common.js`, `fishing.js` |
 | Merchant's Favor | `favor.html`, `app.js`, `data/crates.js` | `common.js`, `style.css` |
-| Writs | `writs.html`, `writs.js`, `data/writs.js` | `common.js`, `style.css` |
+| Writs | `writs.html`, `writs.js`, `writ-route.js`, `data/writs.js`, `data/writ-turnins.json` | `common.js`, `style.css` |
 | Data and patches | `scripts/`, `.github/`, `data/recipes.json` | `data/crates.js`, `data/writs.js` |
 
 ## Two chats at the same time

@@ -12,13 +12,9 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
   ranks, tools, stations, pattern sources, owned materials, share link, Auctionator / text export. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
-- **Writs:** 150 writs ranked by gold per 100 reputation.
+- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place.
 - **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
 - **Price bot:** hourly snapshots, listings off the AH, 7-day trends, for the EU PvP houses.
-
-## In progress
-
-- **Writs daily route** (started 2026-12-03): the cheapest writs grouped by turn-in place, in a fast order.
 
 ## Not verified in game
 
@@ -29,6 +25,9 @@ Last updated: 2026-12-03. Client data: build 1.60.1.71139 plus hotfixes up to De
 | Writ daily limit | Once per writ per day (the user says so too); one guide says one per rank |
 | New reagent counts for Skywall Souffle, Pincer Bites, SAF-T Tabs, SAF-T Copper Bomb | 1 each; Blizzard gave no number |
 | Auctionator import string in the Forever client | Format taken from Auctionator's source |
+| Writ turn-ins | 140 of 150 known (94 from foreverchanges.pro, 46 from one addon), none checked in game |
+| Writ route times | Estimates; terrain, mobs and PvP ignored |
+| Daily reset | 04:00 UTC assumed |
 | Bay of Storms | Base skill 330, no get-aways from 425. The user lost fish at 300 + 133, which the model says can't happen |
 | Ravaged Fishing Pole | +15 in the data; the user saw no boost |
 

@@ -1,5 +1,6 @@
 import { $, store, esc, gold, makeBook, buyCost, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh } from "./common.js";
 import { WRITS, ENVELOPES, WRIT_REP } from "./data/writs.js";
+import { setupRoute, drawRoute, turnIn } from "./writ-route.js";
 
 const PROFS = ["Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring"];
 const state = {
@@ -44,6 +45,7 @@ function rows(book) {
 
 function render() {
   if (!PRICES) return;
+  drawRoute({ PRICES, REC, faction: state.faction, neutral: state.neutral, own: state.own, profs: state.profs });
   $("#market").textContent = `${PRICES.region} · ${PRICES.ruleset.name} · ${PRICES.factions[state.faction].house.name}${state.neutral ? " + Blackwater" : ""}`;
   const book = makeBook(PRICES, state.faction, state.neutral);
   const all = rows(book);
@@ -73,7 +75,7 @@ function render() {
       : x.fill.how === "craft" ? `<span class="craft">craft</span> ${x.fill.r.reagents.map(([id, q]) => `${q * Math.ceil(w.qty / x.fill.r.qty)} × ${esc(ITEMS[id]?.n || id)}`).join(", ")}`
       : x.fill.how === "vendor" ? "vendor" : `buy · ${listed(book, w.item)} listed`;
     return `<tr>
-      <td class="c-name"><b>${wh(w.id, name)}</b><div class="meta"><span class="tier t-${w.rank.toLowerCase()}">${w.rank}</span> · ${w.prof} · skill ${w.skill}${w.side ? ` · <span class="side ${w.side.toLowerCase()}">${w.side} only</span>` : ""}</div></td>
+      <td class="c-name"><b>${wh(w.id, name)}</b><div class="meta"><span class="tier t-${w.rank.toLowerCase()}">${w.rank}</span> · ${w.prof} · skill ${w.skill} · ${turnIn(w.id) ? esc(turnIn(w.id).zone) : "turn-in unknown"}${w.side ? ` · <span class="side ${w.side.toLowerCase()}">${w.side} only</span>` : ""}</div></td>
       <td class="num c-rep" data-label="Rep">${w.rep}</td>
       <td class="c-fill">${w.qty > 1 ? w.qty + " × " : ""}${wh(w.item, ITEMS[w.item]?.n || w.item)}<div class="meta">${how}</div></td>
       <td class="num c-cost" data-label="Item">${gold(x.fill?.cost)}</td>
@@ -112,12 +114,13 @@ function bind() {
 
 async function load() {
   try {
-    [PRICES, REC] = await Promise.all([loadPrices(), loadJson("data/recipes.json")]);
+    let turnins;
+    [PRICES, REC, turnins] = await Promise.all([loadPrices(), loadJson("data/recipes.json"), loadJson("data/writ-turnins.json")]);
     ITEMS = REC.items;
     MAKERS = new Map();
     for (const p of REC.professions) for (const r of p.recipes) if (r.item) (MAKERS.get(r.item) || MAKERS.set(r.item, []).get(r.item)).push({ r, prof: p.name });
     $("#status").innerHTML = `Prices updated <b>${ago(PRICES.updated)}</b>`;
-    bind(); render();
+    setupRoute(turnins, render); bind(); render();
   } catch (e) {
     console.error(e);
     $("#status").textContent = "Could not load data. Try again shortly.";
