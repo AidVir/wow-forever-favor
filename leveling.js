@@ -546,7 +546,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       if (kind === "ah") {
         // what these units cost and the dearest one: the "pay up to" price on the shopping list
         let left = qq;
-        for (const [u, q] of book[iid] || []) { const k = Math.min(left, q); paid += k * u; e.top = Math.max(e.top, u); left -= k; if (left <= 0) break; }
+        for (const [u, q, nt] of book[iid] || []) { const k = Math.min(left, q); paid += k * u; e.top = Math.max(e.top, u); if (nt) e.neutral = (e.neutral || 0) + k; left -= k; if (left <= 0) break; }
         e.ahGold += paid;
         consume(book, iid, qq);
       } else if (kind === "vendor") { paid = qq * (ITEMS[iid]?.v || 0); e.vendGold += paid; }
@@ -554,7 +554,8 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       if (user && via == null) { const m = (user.paid ||= new Map()), x = m.get(iid) || { n: 0, g: 0 }; x.n += qq; x.g += paid; m.set(iid, x); }
       e[kind] += qq; if (s < 225) e.pre += qq; // bought before Artisan (level 35)
       // what it's for: an intermediate made from it, or the step's own craft ("for Bolt of Silk Cloth, 100–118")
-      const forId = via ?? user?.r?.item; if (forId) (e.for ||= new Set()).add(forId);
+      // via: made inside this purchase (a bolt from cloth); else the step's own craft (counts only if later steps use it)
+      const forId = via ?? user?.r?.item; if (forId) (e.for ||= new Map()).set(forId, (e.for.get(forId) || via != null));
       shopping.set(iid, e);
     }
     return a.cost - invCost;
@@ -935,15 +936,17 @@ const aucTerm = (name, qty) => [`"${name}"`, "", "", "", "", "", "", "", "", "",
 // Shopping list: what an item is for, when it's raw material for something the route crafts from it
 // (Silk Cloth -> "for Bolt of Silk Cloth"); reagents used as they are say nothing
 let REAGENT_IDS = { prof: null, ids: new Set() };
+let KEPT = new Set(); // items a step made that later steps used (render sets it)
 function forTag(e) {
   // intermediates: things this profession's recipes use as reagents (bolts, bars, thread…)
   const reag = REAGENT_IDS.prof === state.prof ? REAGENT_IDS.ids
     : (REAGENT_IDS = { prof: state.prof, ids: new Set(profData().recipes.flatMap(r => r.reagents.map(([id]) => id))) }).ids;
-  const made = [...(e.for || [])].filter(id => id !== e.id && reag.has(id)).map(id => ITEMS[id]?.n).filter(Boolean);
+  const made = [...(e.for || [])].filter(([id, isVia]) => id !== e.id && reag.has(id) && (isVia || KEPT.has(id))).map(([id]) => ITEMS[id]?.n).filter(Boolean);
   return made.length ? `<small>to make ${made.slice(0, 2).map(esc).join(", ")}${made.length > 2 ? "…" : ""}</small>` : "";
 }
 // Shopping list: the AH supply, flagged when the route buys most of it (the last units cost the most)
 const THIN_SUPPLY = 0.5;
+const THIN_MARKET = 10; // sell table / summary: an item with this many or fewer listed is a thin market
 function supplyCell(e, n) {
   const share = n ? e.ah / n : 1;
   return `${n.toLocaleString("en-GB")} listed${share >= THIN_SUPPLY ? `<small class="neg">you buy ${Math.round(share * 100)}% of it</small>` : ""}`;
@@ -1055,6 +1058,10 @@ function render() {
   };
   if (fishOnly) { sums.none.big = "Lures + ranks cost"; sums.vendor.big = "Profit if you vendor the catch"; sums.ah.big = "Profit if you sell the catch on the AH"; }
   if (quickMode) sums.ah.sub = `AH within a day ${gold(p.ahIncome)} + vendor ${gold(p.vendorRest)} (est.)`;
+  // how much of the AH income rests on thin markets (few listed): that price may not hold
+  const thin = (p.sellList || []).filter(e => e.n && listed(BOOK0, e.id) <= THIN_MARKET);
+  const thinGold = thin.reduce((t, e) => t + e.n * (e.unit || 0), 0);
+  if (sell === "ah" && thinGold >= 0.2 * Math.max(1, p.resaleAh)) sums.ah.sub += `<span class="neg"> · ${gold(thinGold)} of it from ${thin.length === 1 ? esc(ITEMS[thin[0].id]?.n || "one item") : thin.length + " items"} with ${THIN_MARKET} or fewer listed: the price may not hold</span>`;
   const main = sums[sell] || sums.none;
   const rest = ["none", "vendor", "ah"].filter(k => sums[k] !== main).map(k => sums[k]);
   $("#summary").innerHTML = `
@@ -1066,7 +1073,7 @@ function render() {
         : budgetMode ? "cheapest materials, then best resale"
         : vsProfit ? (vsProfit.extra > 0 ? `${gold(vsProfit.extra)} more than` : "no dearer than") + ` "Most profit" (${vsProfit.steps} steps)` : "fewer, longer steps"}</small></div>
       ${fishOnly ? "" : `<div><span class="eyebrow">Gold to start</span><b>${gold(p.peak)}</b><small>${vsAfk
-        ? `vs ${gold(vsAfk.peak)} "Fewer, longer steps" (${vsAfk.extra > 0 ? `nets ${gold(vsAfk.extra)} more` : "nets no more"})`
+        ? `"Fewer, longer steps" needs ${gold(vsAfk.peak)} and ${vsAfk.extra > 0 ? `nets ${gold(vsAfk.extra)} more` : "nets no more"}`
         : sell === "none" ? "everything you buy" : "most gold out at once, selling each step before the next"}</small></div>`}
       ${quickMode && !fishOnly ? `<div id="vsOther" hidden></div>` : ""}
       <div><span class="eyebrow">Crafts</span><b>${p.steps.reduce((a, s) => a + s.crafts, 0).toLocaleString("en-GB")}</b></div>
@@ -1143,7 +1150,8 @@ function render() {
   const si = p.salesInfo;
   const vendNote = p.sell === "vendor" ? `<b>This plan vendors everything</b> ("Plan the route for"), so nothing goes on the AH; "You get each" shows what the AH would pay instead. `
     : p.sell === "none" ? `<b>This plan ignores what crafts sell for</b> ("Plan the route for"), so nothing goes on the AH; Vendor and Value show what vendoring them would still pay. ` : "";
-  $("#salesnote").innerHTML = vendNote + (!SALES ? "Sales data could not be loaded, so everything is valued at vendor price."
+  const bwNote = state.neutral ? "Post on your own faction's AH: the sales data is for it (Blackwater listings only count when buying). " : "";
+  $("#salesnote").innerHTML = vendNote + bwNote + (!SALES ? "Sales data could not be loaded, so everything is valued at vendor price."
     : si.ok ? `Sales measured over the last <b>${Math.round(si.hours)} h</b> of snapshots${si.hours < 48 ? " — still a short window, so treat daily rates as rough" : ""}.`
     : `<b>Not enough sales history yet</b> (${si.hours.toFixed(1)} of ${MIN_HOURS} h). Until then AH sales use the old guess: up to a quarter of what is listed now, at the cheapest listing. Measured sales per day take over automatically.`);
   const n0 = x => x.toLocaleString("en-GB");
@@ -1157,10 +1165,10 @@ function render() {
         return `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}</td><td class="num">${n0(e.made)}</td>
           <td class="num">${si.ok ? perDay(e.stat.perDay) : '<span class="muted">collecting</span>'}<small>${n0(listed(BOOK0, e.id))} listed</small></td>
           <td class="num${n ? " better" : ""}">${n0(n)}${n && si.ok ? `<small>${state.mode === "quick" && rate ? sellHours(e.n, rate) : `~${days < 1 ? "<1" : days.toFixed(1)} days`}</small>` : ""}</td>
-          <td class="num${n ? " better" : ""}">${n && e.list != null ? gold(e.list) : '<span class="muted">—</span>'}${lone ? `<small>a few cheap listings from ${gold(low)} sell first; post at this price, not under them</small>` : ""}</td>
+          <td class="num${n ? " better" : ""}">${n && e.list != null ? gold(e.list) : '<span class="muted">—</span>'}${lone ? `<small>a few cheap listings from ${gold(low)} sell first; post at this price, not under them</small>` : ""}${n && listed(BOOK0, e.id) <= THIN_MARKET ? `<small class="neg">only ${n0(listed(BOOK0, e.id))} listed: the price may not hold</small>` : ""}</td>
           <td class="num">${e.unit == null ? "—" : n ? gold(e.unit) : `<span class="muted">${gold(e.unit)}</span><small>AH would pay</small>`}${trendLabel(p.trend(e.id), true)}${e.stat.avg != null ? `<small>sold avg ${gold(Math.round(e.stat.avg))}</small>` : ""}${si.ok && p.supplyDays(e.id) > CROWD_DAYS ? `<small class="neg">${p.supplyDays(e.id) === Infinity ? "nothing sold" : Math.round(p.supplyDays(e.id)) + " days of supply listed"}</small>` : ""}</td>
           <td class="num${e.made - n ? " better" : ""}">${n0(e.made - n)}<small>${e.vend ? `${gold(e.vend)} each` : "no vendor price"}</small></td>
-          <td class="num">${gold(ahPlan ? e.value : e.made * e.vend)}</td></tr>`;
+          <td class="num">${p.sell === "none" ? `<span class="muted">${gold(ahPlan ? e.value : e.made * e.vend)}</span><small>not counted</small>` : gold(ahPlan ? e.value : e.made * e.vend)}</td></tr>`;
       }).join("")
     : `<tr><td colspan="8" class="empty">This route makes nothing that can be sold.</td></tr>`;
 
@@ -1168,10 +1176,11 @@ function render() {
   // Artisan (past 225) needs level 35, so say how much of each item is needed before that.
   const split = state.from < 225 && p.steps.some(st => st.to > 225);
   const book1 = makeBook(PRICES, state.faction, state.neutral), n1 = x => x.toLocaleString("en-GB");
-  $("#shop").innerHTML = patternRows(p.patterns) + shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${forTag(e)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} before skill 225` : "only after 225"}</small>` : ""}</td>
+  KEPT = new Set(p.steps.filter(st => st.kept > 0 && st.r?.item).map(st => st.r.item));
+  $("#shop").innerHTML = patternRows(p.patterns) + shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${forTag(e)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} of them before skill 225` : "only after 225"}</small>` : ""}</td>
       <td class="num">${e.ah ? n1(e.ah) : ""}</td>
-      <td class="num">${e.ah ? `${gold(e.top)}<small>avg ${gold(Math.round(e.ahGold / e.ah))}</small>` : ""}</td>
-      <td class="num">${e.vendor ? `${n1(e.vendor)}<small>${gold(ITEMS[e.id]?.v)} each</small>` : ""}</td>
+      <td class="num">${e.ah ? `${gold(e.top)}<small>avg ${gold(Math.round(e.ahGold / e.ah))}</small>${e.neutral ? `<small>${e.neutral === e.ah ? "all" : n1(e.neutral)} from Blackwater</small>` : ""}` : ""}</td>
+      <td class="num">${e.vendor ? `${n1(e.vendor)}<small>${gold(ITEMS[e.id]?.v)} each · <a href="https://www.wowhead.com/forever/item=${e.id}#sold-by" target="_blank" rel="noopener">who sells it</a></small>` : ""}</td>
       <td class="num">${gold(e.ahGold + e.vendGold)}</td>
       <td class="num">${e.ah ? supplyCell(e, listed(book1, e.id)) : `<span class="muted">vendor</span>`}</td></tr>`).join("");
   const last = p.steps.length ? Math.min(p.steps[p.steps.length - 1].to, state.to) : state.from;

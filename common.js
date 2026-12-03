@@ -23,7 +23,8 @@ export function makeBook(DATA, faction, neutral) {
   const book = {};
   const srcs = [DATA.factions[faction]?.items || {}];
   if (neutral && DATA.factions.neutral) srcs.push(DATA.factions.neutral.items);
-  for (const src of srcs) for (const [id, l] of Object.entries(src)) (book[id] ||= []).push(...l.map(x => x.slice()));
+  // a listing from the neutral (Blackwater) house carries a third element, 1, so pages can say where to buy it
+  srcs.forEach((src, i) => { for (const [id, l] of Object.entries(src)) (book[id] ||= []).push(...l.map(x => i ? [x[0], x[1], 1] : [x[0], x[1]])); });
   for (const l of Object.values(book)) l.sort((a, b) => a[0] - b[0]);
   return book;
 }

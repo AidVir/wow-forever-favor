@@ -157,7 +157,12 @@ paths:
   (step: "pattern: in your bags", shopping list "have 1, nothing to buy").
 - **Shopping list:** pattern rows first (`p.patterns`, AH or vendor NPC, skill needed), then items with From AH, Pay up
   to (`e.top`, the dearest unit the plan buys from the order book, + average), From vendor, Cost (`e.ahGold + e.vendGold`)
-  and Supply ("you buy N% of it" in red at `THIN_SUPPLY` 50%+ of what's listed).
+  and Supply ("you buy N% of it" in red at `THIN_SUPPLY` 50%+ of what's listed). With the Blackwater option, "N from
+  Blackwater" (`e.neutral`, from listings `makeBook` tags with a third element 1). Vendor items link to Wowhead
+  `#sold-by` ("who sells it"; we have no vendor NPC data). "to make X" shows for intermediates crafted inside a purchase
+  and for step outputs later steps use (`KEPT`).
+- **Thin markets:** an item put on the AH with `THIN_MARKET` (10) or fewer listed gets "only N listed: the price may not
+  hold" in the sell table; when such items make 20%+ of the AH sales the summary says so in red.
 - **Shopping-list export:** `shopExport()` builds an Auctionator import string (`WFF <Profession> <from>-<to>^"Item";;;;;;;;;;;#;;qty^…`,
   AH patterns (qty 1) and AH items, exact names + quantity; the text export adds vendor patterns and "pay up to"; format from Auctionator's `ImportExport.lua` / `Search/Advanced.lua`) and
   a plain "20x Item" text (vendor items marked); "Copy for Auctionator" / "Copy as text" and a textarea in `details.export`.

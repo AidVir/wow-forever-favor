@@ -11,7 +11,8 @@ paths:
 
 # Pages and styling
 
-`common.js` has the shared helpers: `$`, `store` (localStorage, "wff:" prefix), `esc`, `gold(copper)`,
+`common.js` has the shared helpers (order-book entries are `[price, qty]`, plus a third element `1` for a Blackwater
+(neutral) listing; destructure, don't assume the length): `$`, `store` (localStorage, "wff:" prefix), `esc`, `gold(copper)`,
 `makeBook` / `buyCost` / `consume` / `listed` / `minPrice` (order-book maths), `loadPrices`, `loadJson`, `ago`,
 `bindFaction`, `wh` (Wowhead Forever link). `leveling.html` only redirects to the home page.
 

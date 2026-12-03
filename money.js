@@ -365,7 +365,7 @@ function detail(e, sales) {
 function render() {
   if (!PRICES || !REC) return;
   const t0 = performance.now();
-  $("#market").textContent = `${PRICES.region} · ${PRICES.ruleset.name} · ${PRICES.factions[state.faction].house.name}`;
+  $("#market").textContent = `${PRICES.region} · ${PRICES.ruleset.name} · ${PRICES.factions[state.faction].house.name}${state.neutral ? " + Blackwater" : ""}`;
   // a pole the character level can't equip falls back to the best one it can
   // the pole this character can equip (the saved choice stays, so raising the level brings it back)
   EFF_POLE = fitPole($("#pole"), state.level, state.pole);
