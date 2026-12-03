@@ -83,8 +83,10 @@ function levelCap() {
 //   only BUDGET_CREDIT of the sale credit counted, so the route spends as little as it can and, among recipes
 //   with similar material costs, still picks the one that sells best. Making an intermediate a later step
 //   needs keeps its full value (it saves buying it). The summary shows the gold you need to start.
+//   Gold is all it weighs: "Time per craft" is ignored, and a step switch costs BUDGET_SWITCH points' worth (not
+//   AFK_SWITCH) with runs from BUDGET_MIN_RUN points, so short cheap runs such as Bolts of Linen / Mageweave are taken.
 const MAX_CRAFTS_PER_POINT = 3;
-const BUDGET_CREDIT = 0.7;
+const BUDGET_CREDIT = 0.7, BUDGET_SWITCH = 3, BUDGET_MIN_RUN = 5;
 const AFK_STICK = 0.45, AFK_MIN_RUN = 15, AFK_HORIZON = 40, AFK_SWITCH = 10, AFK_SLOW = 2, AFK_MERGE = 5, AFK_RISK = 0.1;
 const stickMin = s => 20 + s; // copper per point: 40c at skill 20, 1s 20c at 100, 2s 70c at 250
 // Before the route is known, a pattern's price is spread over this many points.
@@ -105,33 +107,35 @@ function profData() {
 
 // Cheapest way to get `qty` of an item right now: what earlier steps made (ctx.inv, valued at what you'd
 // otherwise sell it for), vendor (unlimited), AH (consumes book; not for bind-on-pickup items) or craft it
-// with this profession if a recipe is known at the current skill. Returns {cost, plan:[[kind,id,qty]]}.
+// with this profession if a recipe is known at the current skill. Returns {cost, cmp, plan:[[kind,id,qty]]}:
+// cost = gold, cmp = gold + ctx.time per intermediate craft, which decides buy vs craft (a bolt that saves
+// 2 copper over buying it isn't worth a craft) and is what route scoring uses.
 function acquire(ctx, id, qty, depth = 0, noAh = false) {
   const have = ctx.inv ? Math.min(qty, ctx.inv.qty(id)) : 0;
   const invCost = have ? ctx.inv.valueOf(id, have) : 0;
-  if (have === qty) return { cost: invCost, plan: [["inv", id, have, invCost]] };
+  if (have === qty) return { cost: invCost, cmp: invCost, plan: [["inv", id, have, invCost]] };
   const need = qty - have;
   const it = ITEMS[id];
   let best = null;
   const ah = noAh ? null : buyCost(ctx.book, id, need);
-  if (ah != null) best = { cost: ah, plan: [["ah", id, need]] };
-  if (it?.v != null && (!best || it.v * need < best.cost)) best = { cost: it.v * need, plan: [["vendor", id, need]] };
+  if (ah != null) best = { cost: ah, cmp: ah, plan: [["ah", id, need]] };
+  if (it?.v != null && (!best || it.v * need < best.cmp)) best = { cost: it.v * need, cmp: it.v * need, plan: [["vendor", id, need]] };
   if (depth < 2) {
     for (const r of ctx.makers.get(id) || []) {
       if ((!r.helper && r.learn > ctx.skill) || !allowed(r)) continue;
       if (r.tools && ctx.hasTool && !r.tools.every(ctx.hasTool)) continue; // can't make it without its tool yet
       const crafts = Math.ceil(need / r.qty);
-      let cost = 0, plan = [["craft", r.id, crafts]];
+      let cost = 0, cmp = (ctx.time || 0) * crafts, plan = [["craft", r.id, crafts]];
       for (const [rid, rq] of r.reagents) {
         const a = acquire(ctx, rid, rq * crafts, depth + 1);
         if (!a) { cost = null; break; }
-        cost += a.cost; plan = plan.concat(a.plan);
+        cost += a.cost; cmp += a.cmp; plan = plan.concat(a.plan);
       }
-      if (cost != null && (!best || cost < best.cost)) best = { cost, plan };
+      if (cost != null && (!best || cmp < best.cmp)) best = { cost, cmp, plan };
     }
   }
   if (!best) return null;
-  if (have) { best.cost += invCost; best.plan.unshift(["inv", id, have, invCost]); }
+  if (have) { best.cost += invCost; best.cmp += invCost; best.plan.unshift(["inv", id, have, invCost]); }
   return best;
 }
 let BOOK0 = {};
@@ -397,7 +401,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   let resaleVendor = 0, resaleAh = 0;
   const demand = new Map(); // reagents this route uses (for the next pass)
   const futureLeft = future ? new Map(future) : null;
-  const timeCost = Math.max(0, Number(state.time) || 0) * 100; // silver per craft -> copper
+  const timeCost = budget ? 0 : Math.max(0, Number(state.time) || 0) * 100; // silver per craft -> copper ("Least gold": gold only)
 
   // --- inventory: what earlier steps made; later steps use it before buying more ---------------
   // Each lot remembers the sale credit already counted for it, so using it undoes that credit.
@@ -513,7 +517,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   function craft(r, n, s, st) {
     let spent = 0;
     for (let k = 0; k < n; k++) {
-      const ctx2 = { book, makers, skill: s, inv, hasTool };
+      const ctx2 = { book, makers, skill: s, inv, hasTool, time: timeCost };
       for (const [id, q] of r.reagents) {
         const fromInv = Math.min(q, inv.qty(id)); // what the inventory covers isn't demand for the next pass
         if (q > fromInv) demand.set(id, (demand.get(id) || 0) + q - fromInv);
@@ -552,7 +556,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   const rankFees = []; // [{name, cap, fee}] rank training paid along the route (null = not a trainer fee, e.g. a book)
   if (state.from <= 1 && REC.ranks?.[prof.name]?.Apprentice) total += REC.ranks[prof.name].Apprentice;
   for (let s = Math.max(1, state.from); s < end; ) {
-    const ctx = { book, makers, skill: s, inv, hasTool };
+    const ctx = { book, makers, skill: s, inv, hasTool, time: timeCost };
     let best = null, bestFast = null, cur = null;
     const cands = []; // every usable recipe at this point (for the step's alternative)
     const prev = steps[steps.length - 1];
@@ -563,7 +567,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       for (const [id, q] of r.reagents) {
         const a = acquire(ctx, id, q);
         if (!a) { cost = null; break; }
-        cost += a.cost; plan = plan.concat(a.plan);
+        cost += a.cmp; plan = plan.concat(a.plan); // incl. the time of crafting intermediates
       }
       if (cost == null) continue;
       const tools = r.tools ? toolsNeeded(ctx, r) : null;
@@ -587,7 +591,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
         let n = Math.max(1, Math.round(n0)), runCost = null;
         for (; n > 1; n = Math.floor(n / 2)) {
           runCost = 0;
-          for (const [id, q] of r.reagents) { const a = acquire(ctx, id, q * n); if (!a) { runCost = null; break; } runCost += a.cost; }
+          for (const [id, q] of r.reagents) { const a = acquire(ctx, id, q * n); if (!a) { runCost = null; break; } runCost += a.cmp; }
           if (runCost != null) break;
         }
         if (n <= 1) { n = 1; runCost = cost; }
@@ -630,12 +634,12 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       const fastOnly = fast.length > 0 && minOf(fast, x => x.avg + x.onceShare) - all <= scale0 * (AFK_SLOW - 1);
       const pool = fastOnly ? fast : cands;
       const scale = Math.max(stickMin(s), minOf(pool, x => x.gross)); // what a point costs at this skill
-      const penalty = scale * AFK_SWITCH; // what one more step "costs"
+      const penalty = scale * (budget ? BUDGET_SWITCH : AFK_SWITCH); // what one more step "costs"
       const score = x => x.avg + x.onceShare + penalty / x.len;
       best = pool.reduce((a, x) => score(x) < score(a) ? x : a);
       if (cur && cur !== best && !(cur.slow && fastOnly)) {
         const gain = cur.avg - (best.avg + best.onceShare); // saved per skill point by switching
-        const worthIt = gain > scale * AFK_STICK && best.len >= Math.min(AFK_MIN_RUN, cur.len, end - s)
+        const worthIt = gain > scale * AFK_STICK && best.len >= Math.min(budget ? BUDGET_MIN_RUN : AFK_MIN_RUN, cur.len, end - s)
           && gain * best.len > penalty;
         if (!worthIt) best = cur;
       }
@@ -963,6 +967,7 @@ function render() {
   $("#sellmode").disabled = $("#wait").disabled = quickMode;
   $("#sellmode").value = sell; $("#wait").value = quickMode ? "1" : String(state.wait);
   $("#quickHint").hidden = !quickMode;
+  $("#time").disabled = budgetMode; // "Least gold" weighs gold only
   // The answer for the chosen selling mode is the big number; the other totals sit beside it.
   const sums = {
     none: { big: `Materials${state.patterns !== "trainer" ? " + patterns" : ""} cost`, small: "Materials", val: pl(-p.total), sub: "what you spend" },

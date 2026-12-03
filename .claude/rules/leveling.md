@@ -13,7 +13,9 @@ paths:
 - **Reagent cost** is the cheapest of three options:
   - vendor,
   - AH (listings are consumed from the order book as they are bought),
-  - crafting the intermediate yourself, up to 2 levels deep.
+  - crafting the intermediate yourself, up to 2 levels deep. `acquire()` returns `cost` (gold) and `cmp` (gold +
+    "Time per craft" × intermediate crafts, via `ctx.time`); buy vs craft is decided on `cmp`, and route scoring
+    uses `cmp`, so a bolt that saves a few copper over buying it isn't crafted. Step totals stay gold only.
 - **One-time costs:** a pattern (AH / vendor price) or a trainer recipe fee (`recipe.train`) is paid once,
   on the step that first uses it ("incl. pattern / training"), and spread in scoring over the points the
   recipe got in the first pass (`usage`; 5 before that). Rank fees (`recipes.json` `ranks[prof]`, e.g.
@@ -57,6 +59,11 @@ paths:
     `BUDGET_CREDIT` (0.7) of the sale credit (the `futureLeft` intermediate value stays full: it saves buying), so material
     cost leads and resale breaks ties. Uses the chosen selling mode. The summary's "Gold to start" cell then also shows
     what `afk` would need and how much more it nets (`compare("afk")`, skipped when slow).
+    Gold only: `timeCost` is 0 (the "Time per craft" input is disabled), the switch penalty is `BUDGET_SWITCH` (3) ×
+    scale and a new recipe needs `BUDGET_MIN_RUN` (5) points, so short cheap runs (Bolt of Linen / Silk / Mageweave,
+    whose bolts later steps use) are taken. Before this (time 5s, switch 10, min run 15) budget never made bolts.
+    Measured 1–300 Tailoring (EU PvP, Horde, AH, 2026-12-04): budget 406g materials / −101g AH net, 17 steps; afk
+    617g / −96g, 11 steps.
     - Measured 1–225 (EU PvP, Horde, AH, 2026-12-03), budget vs afk materials / AH net: Tailoring 100g / +10g vs 146g / +28g,
       Blacksmithing 107g / +7g vs 203g / +46g, Leatherworking 61g / −4g vs 83g / +5g, Alchemy about equal. Weight 0.3
       spent ~25% less again but lost 20–50g; 0.7 was the balance.

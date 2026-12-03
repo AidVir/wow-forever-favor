@@ -9,7 +9,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 ## Done
 
 - **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, the Working Overtime Legacy perk, training
-  ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free), share link, Auctionator / text export. All 10 changes
+  ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points), share link, Auctionator / text export. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
 - **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place.
