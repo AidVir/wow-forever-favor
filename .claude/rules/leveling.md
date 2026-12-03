@@ -116,9 +116,14 @@ paths:
     (`wait/2 + 0.5` days) when falling, times 0.95 (the AH cut). Above `CROWD_DAYS` (2) days of supply
     listed, your 50% share shrinks in proportion. The sell list shows trends and crowded markets; the
     page checks for new prices every 10 minutes and offers "Re-plan with them" (it never re-plans by itself).
-  - **Sell table** ("Selling what you craft"): "List each at" = `sales.listAt(id)`, the price to post now (lower of
-    cheapest listing and average sold, `QUICK_UNDERCUT` under it in "Fast AH sales"; only for items put on the AH);
-    "You get each (−5% cut)" = `ahUnit(id)`, that price projected to when it sells × 0.95.
+  - **Sell table** ("Selling what you craft"): Made, Off the AH per day, Put on AH, "List each at" = `sales.listAt(id)`
+    (lower of `marketNow()` — average of the cheapest 10% of listed units, 5–200, like the bot's trend price, so one lowball
+    listing doesn't set it — and the average sold; `QUICK_UNDERCUT` under it in "Fast AH sales"), a "one-off listings from X"
+    note when the cheapest listing is under 80% of that, "You get each (−5% cut)" = `ahUnit(id)` (projected × 0.95),
+    Vendor = units to vendor, Value. In "Vendoring crafts" / "Ignoring sales" the table puts 0 on the AH (`#salesnote` says so), except items with no vendor
+    price, which can only go on the AH. "You get each" is muted with "AH would pay" when none go on the AH.
+  - **AH only when worth it:** `ahWorth()`: the AH price after the cut must beat the vendor price by `AH_MIN_GAIN` (10%)
+    and `AH_MIN_COPPER` (20c) a unit, else the unit is vendored (route scoring uses the same rule).
   - **Before that:** fall back to up to 25% of the currently listed units, at the cheapest listing.
   - **The rest** is vendored. Vendor credit is capped at 75% of cost in route scoring.
 - **Scoring of profitable crafts:** a craft that makes money is scored by its profit per craft, not
@@ -146,6 +151,13 @@ paths:
   after the first change. Crafting stations aren't in the link. "Copy link to this plan" copies it.
 - **Sign convention in the UI:** profit is `+` (green, `.pos`) and loss is `−` (red, `.neg`), via
   `pl()`. Plain costs stay unsigned.
+- **Steps table:** each reagent shows the average price per unit the plan pays for it on that step (`st.paid`, from
+  `applyPlan`; only what the step buys directly, not inventory or intermediates' raw materials; `.meta .each`).
+- **Owned patterns:** a pattern item in "Materials I already have" makes `patternCost()` return `{cost: 0, how: "owned"}`
+  (step: "pattern: in your bags", shopping list "have 1, nothing to buy").
+- **Shopping list:** pattern rows first (`p.patterns`, AH or vendor NPC, skill needed), then items with From AH, Pay up
+  to (`e.top`, the dearest unit the plan buys from the order book, + average), From vendor, Cost (`e.ahGold + e.vendGold`)
+  and Supply ("you buy N% of it" in red at `THIN_SUPPLY` 50%+ of what's listed).
 - **Shopping-list export:** `shopExport()` builds an Auctionator import string (`WFF <Profession> <from>-<to>^"Item";;;;;;;;;;;#;;qty^…`,
-  AH items only, exact names + quantity; format from Auctionator's `ImportExport.lua` / `Search/Advanced.lua`) and
+  AH patterns (qty 1) and AH items, exact names + quantity; the text export adds vendor patterns and "pay up to"; format from Auctionator's `ImportExport.lua` / `Search/Advanced.lua`) and
   a plain "20x Item" text (vendor items marked); "Copy for Auctionator" / "Copy as text" and a textarea in `details.export`.
