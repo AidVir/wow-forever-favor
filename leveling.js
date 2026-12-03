@@ -258,11 +258,15 @@ function saleModel(book0, quick = false) {
   const trend = id => trends.has(id) ? trends.get(id) : trends.set(id, marketTrend(TRENDS, SALES, state.faction, id)).get(id);
   const days = quick ? QUICK_DAYS : state.wait;
   const sellDays = days / 2 + (quick ? 0.25 : 0.5); // when the average unit sells: mid selling window, after crafting
-  const ahUnit = id => {
+  // what to post each unit at now: the cheapest listing or the average sold price, whichever is lower
+  // ("Fast AH sales": QUICK_UNDERCUT under that)
+  const listAt = id => {
     const now = minPrice(book0, id), avg = stat(id).avg;
     const p = now != null && avg != null ? Math.min(now, avg) : now ?? avg;
-    return p == null ? null : Math.floor(projectPrice(p * (quick ? 1 - QUICK_UNDERCUT : 1), trend(id), sellDays) * AH_CUT);
+    return p == null ? null : Math.max(1, Math.floor(p * (quick ? 1 - QUICK_UNDERCUT : 1)));
   };
+  // what you get per unit after the AH cut, at the price projected to when it sells
+  const ahUnit = id => { const p = listAt(id); return p == null ? null : Math.floor(projectPrice(p, trend(id), sellDays) * AH_CUT); };
   // days of supply on the AH: units listed / units sold per day
   const supplyDays = id => { const d = stat(id).perDay; const n = listed(book0, id); return d > 0 ? n / d : n > 0 ? Infinity : 0; };
   // units a day you can expect to sell (your share of what the AH takes); null before MIN_HOURS of history
@@ -293,7 +297,7 @@ function saleModel(book0, quick = false) {
     made.set(id, Math.max(0, (made.get(id) || 0) - units));
     sold.set(id, Math.max(0, (sold.get(id) || 0) - onAh));
   }
-  return { value, unsell, sold, made, ahUnit, stat, info, trend, supplyDays, rate, quick, days };
+  return { value, unsell, sold, made, ahUnit, listAt, stat, info, trend, supplyDays, rate, quick, days };
 }
 
 // --- fishing route --------------------------------------------------------------------------
@@ -739,7 +743,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   for (const f of feesLeft) { cash += f.fee; peak = Math.max(peak, cash); }
   const sellList = [...sales.made.entries()].filter(([, m]) => m > 0).map(([id, made]) => {
     const n = sales.sold.get(id) || 0, unit = sales.ahUnit(id), vend = ITEMS[id]?.s || 0;
-    return { id, made, n, unit, vend, stat: sales.stat(id), value: n * (unit || 0) + (made - n) * vend };
+    return { id, made, n, unit, list: sales.listAt(id), vend, stat: sales.stat(id), value: n * (unit || 0) + (made - n) * vend };
   }).sort((a, b) => b.value - a.value);
   // AH sales (within the selling time) and what is vendored, over everything the route sells
   const ahIncome = sellList.reduce((a, e) => a + e.n * (e.unit || 0), 0), vendorRest = sellList.reduce((a, e) => a + (e.made - e.n) * e.vend, 0);
@@ -1072,11 +1076,12 @@ function render() {
         return `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}</td><td class="num">${n0(e.made)}</td>
           <td class="num">${si.ok ? perDay(e.stat.perDay) : '<span class="muted">collecting</span>'}<small>${n0(listed(BOOK0, e.id))} listed</small></td>
           <td class="num${e.n ? " better" : ""}">${n0(e.n)}${e.n && si.ok ? `<small>${state.mode === "quick" && rate ? sellHours(e.n, rate) : `~${days < 1 ? "<1" : days.toFixed(1)} days`}</small>` : ""}</td>
+          <td class="num${e.n ? " better" : ""}">${e.n && e.list != null ? gold(e.list) : '<span class="muted">—</span>'}</td>
           <td class="num">${e.unit != null ? gold(e.unit) : "—"}${trendLabel(p.trend(e.id), true)}${e.stat.avg != null ? `<small>sold avg ${gold(Math.round(e.stat.avg))}</small>` : ""}${si.ok && p.supplyDays(e.id) > CROWD_DAYS ? `<small class="neg">${p.supplyDays(e.id) === Infinity ? "nothing sold" : Math.round(p.supplyDays(e.id)) + " days of supply listed"}</small>` : ""}</td>
           <td class="num">${gold(e.vend)}</td>
           <td class="num">${gold(e.value)}</td></tr>`;
       }).join("")
-    : `<tr><td colspan="7" class="empty">This route makes nothing that can be sold.</td></tr>`;
+    : `<tr><td colspan="8" class="empty">This route makes nothing that can be sold.</td></tr>`;
 
   const shop = p.shopping.filter(e => e.ah || e.vendor).sort((a, b) => (b.ah + b.vendor) - (a.ah + a.vendor));
   // Artisan (past 225) needs level 35, so say how much of each item is needed before that.

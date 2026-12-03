@@ -113,6 +113,9 @@ paths:
     (`wait/2 + 0.5` days) when falling, times 0.95 (the AH cut). Above `CROWD_DAYS` (2) days of supply
     listed, your 50% share shrinks in proportion. The sell list shows trends and crowded markets; the
     page checks for new prices every 10 minutes and offers "Re-plan with them" (it never re-plans by itself).
+  - **Sell table** ("Selling what you craft"): "List each at" = `sales.listAt(id)`, the price to post now (lower of
+    cheapest listing and average sold, `QUICK_UNDERCUT` under it in "Fast AH sales"; only for items put on the AH);
+    "You get each (−5% cut)" = `ahUnit(id)`, that price projected to when it sells × 0.95.
   - **Before that:** fall back to up to 25% of the currently listed units, at the cheapest listing.
   - **The rest** is vendored. Vendor credit is capped at 75% of cost in route scoring.
 - **Scoring of profitable crafts:** a craft that makes money is scored by its profit per craft, not
