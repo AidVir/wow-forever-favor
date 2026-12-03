@@ -55,6 +55,9 @@ The preview proxies `prices.json` and `sales.json` live from GitHub; `--local-da
 
 ## Before pushing
 
+**Don't ask before committing or pushing.** When a change is done and checked, commit it and push it to `main`
+yourself, then say that it is pushed. The user wants no "Should I push?" question.
+
 1. `node --check` the touched scripts.
 2. Load every page your change can affect: no console errors, phone width, dark and light.
 3. Update `docs/STATUS.md`, and the rules file if behaviour changed. `money.html` also explains its rules on
