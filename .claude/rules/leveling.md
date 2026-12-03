@@ -118,7 +118,9 @@ paths:
 - **Materials I already have** (`lv:owned`, a textarea under More options): `parseOwned()` reads
   `20x Linen Cloth` / `Linen Cloth x20` / `Linen Cloth 20` / `20 Linen Cloth` lines (case-insensitive item
   names from `recipes.json`; a duplicate name prefers the id recipes use). `seedOwned()` puts them first in
-  `lots` as free lots (`owned: true`, no sale credit, so `takeInv` skips `unsell`); steps show "uses N from
+  `lots` (`owned: true`, no sale credit, so `takeInv` skips `unsell` and totals count them as no gold). For
+  scoring they are not free: `plan()` sets `l.worth` = what selling them would pay (`sales.value`, AH up to
+  demand in AH mode, else vendor), so the route doesn't pick a worse recipe just to use them up. Steps show "uses N from
   your bags", `renderOwned()` adds "have N" to the shopping list and lists unmatched lines under the box.
 - **Share link:** `planHash()` puts the settings in the URL hash (`#p=Tailoring&from=1&to=300&sell=ah&pat=…&f=…
   &lvl=…&t=…&wait=…&m=afk|profit|quick&mine=…&bw=…`, fishing `ff ft pole cast hv cook` in fishing modes, `ex` excluded

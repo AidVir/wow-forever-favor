@@ -402,7 +402,13 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   // --- inventory: what earlier steps made; later steps use it before buying more ---------------
   // Each lot remembers the sale credit already counted for it, so using it undoes that credit.
   const lots = new Map(); // item id -> [{st, n, vend, ah, onAh}] (credit per unit)
-  seedOwned(lots); // "Materials I already have": free lots, first in line, so every step uses them before buying
+  seedOwned(lots); // "Materials I already have": first in line, so every step uses them before buying
+  // They cost no gold, but using one gives up selling it: scoring counts what selling it would pay
+  // (AH up to demand in AH mode, else vendor), so the route doesn't pick a recipe just to burn them.
+  for (const [id, ls] of lots) for (const l of ls) if (l.owned) {
+    const v = sales.value(id, l.n, false);
+    l.worth = (sell === "ah" ? v.ah : v.vendor) / l.n;
+  }
   const inv = {
     qty: id => (lots.get(id) || []).reduce((a, l) => a + l.n, 0),
     // what a unit is worth if kept and sold instead (the cost of using it)
@@ -416,7 +422,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       return sum;
     },
   };
-  function lotUnit(l) { return l.owned ? 0 : l.fish && state.cookCatch ? l.vend : sell === "ah" ? l.ah : sell === "vendor" ? l.vend : 0; }
+  function lotUnit(l) { return l.owned ? l.worth || 0 : l.fish && state.cookCatch ? l.vend : sell === "ah" ? l.ah : sell === "vendor" ? l.vend : 0; }
   function takeInv(id, n, user) {
     for (const l of lots.get(id) || []) {
       if (n <= 0) break;
