@@ -130,7 +130,10 @@ paths:
   names from `recipes.json`; a duplicate name prefers the id recipes use). `seedOwned()` puts them first in
   `lots` (`owned: true`, no sale credit, so `takeInv` skips `unsell` and totals count them as no gold). For
   scoring they are not free: `plan()` sets `l.worth` = what selling them would pay (`sales.value`, AH up to
-  demand in AH mode, else vendor), so the route doesn't pick a worse recipe just to use them up. Steps show "uses N from
+  demand in AH mode, else vendor), so the route doesn't pick a worse recipe just to use them up. Profit isn't
+  inflated by them either: `takeInv` adds what the used units would sell for to `ownedAh` / `ownedVend` (and the
+  step's `st.ownAh` / `st.ownVend`), and the summary, step profit and mode comparisons (`netOf`) subtract it
+  ("minus Xg your materials would sell for"). "Materials cost" and "Gold to start" stay gold only. Steps show "uses N from
   your bags", `renderOwned()` adds "have N" to the shopping list and lists unmatched lines under the box.
 - **Share link:** `planHash()` puts the settings in the URL hash (`#p=Tailoring&from=1&to=300&sell=ah&pat=…&f=…
   &lvl=…&t=…&wait=…&m=afk|profit|quick&mine=…&bw=…`, fishing `ff ft pole cast hv cook` in fishing modes, `ex` excluded

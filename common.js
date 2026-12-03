@@ -53,7 +53,10 @@ export async function loadPrices() {
   return r.json();
 }
 export async function loadJson(path) {
-  const r = await fetch(path);
+  // the page's import map (scripts/stamp.mjs) gives static data files a content-hashed URL
+  let url = path;
+  try { if (!path.includes("?") && import.meta.resolve) url = import.meta.resolve("./" + path); } catch { /* old browser */ }
+  const r = await fetch(url);
   if (!r.ok) throw new Error(path + " " + r.status);
   return r.json();
 }

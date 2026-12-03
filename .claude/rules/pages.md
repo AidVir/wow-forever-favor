@@ -40,3 +40,9 @@ paths:
     phone media query (`table.rank`, `table.writs`, `table.steps`), cells use `c-*` classes and
     `data-label` for the small label shown on phones. Other tables just scroll inside `.table-scroll`.
   - Tiers are a coloured dot + word (`.tier.t-…`), not filled badges.
+- **Cache busting** (`scripts/stamp.mjs`): GitHub Pages sends `max-age=600`. Each page's `<head>` has an import map
+  between `<!-- stamp: … -->` and `<!-- /stamp -->` mapping every root `.js`, `data/*.js` and the static JSON
+  (`recipes`, `fishing`, `writ-turnins`) to `?v=<content hash>`; stylesheet hrefs and the page's module `src` carry
+  the same hashes. `loadJson()` in `common.js` resolves plain paths through the map (`import.meta.resolve`). Run
+  `node scripts/stamp.mjs` after any change to those files; never edit the block by hand. `.nojekyll` skips Jekyll.
+  A new page goes in `PAGES` in the script.

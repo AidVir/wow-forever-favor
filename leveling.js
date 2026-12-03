@@ -403,6 +403,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   const steps = []; const shopping = new Map(); let total = 0, stuck = null;
   const sales = saleModel(BOOK0, quick); sales.sell = sell;
   let resaleVendor = 0, resaleAh = 0;
+  let ownedVend = 0, ownedAh = 0; // what the owned materials the route uses would have sold for (profit subtracts it)
   const demand = new Map(); // reagents this route uses (for the next pass)
   const futureLeft = future ? new Map(future) : null;
   const timeCost = budget ? 0 : Math.max(0, Number(state.time) || 0) * 100; // silver per craft -> copper ("Least gold": gold only)
@@ -415,7 +416,8 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   // (AH up to demand in AH mode, else vendor), so the route doesn't pick a recipe just to burn them.
   for (const [id, ls] of lots) for (const l of ls) if (l.owned) {
     const v = sales.value(id, l.n, false);
-    l.worth = (sell === "ah" ? v.ah : v.vendor) / l.n;
+    l.wAh = v.ah / l.n; l.wVend = v.vendor / l.n;
+    l.worth = sell === "ah" ? l.wAh : l.wVend;
   }
   const inv = {
     qty: id => (lots.get(id) || []).reduce((a, l) => a + l.n, 0),
@@ -440,7 +442,11 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       resaleVendor -= k * l.vend; resaleAh -= k * l.ah;
       if (!l.owned) sales.unsell(id, k, k * l.onAh); // your own materials were never counted as sold
       l.st.kept += k;
-      if (l.owned) takeOwned(l.st, user, id, k);
+      if (l.owned) {
+        takeOwned(l.st, user, id, k);
+        ownedVend += k * l.wVend; ownedAh += k * l.wAh;
+        if (user) { user.ownVend = (user.ownVend || 0) + k * l.wVend; user.ownAh = (user.ownAh || 0) + k * l.wAh; }
+      }
       else if (user && user !== l.st) user.used.set(id, (user.used.get(id) || 0) + k);
     }
   }
@@ -768,7 +774,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
       }
     }
   }
-  return { fish, fishWant, merge: mergeOut, steps, shopping: [...shopping.values()], total, peak: fish ? total : peak, resaleVendor, resaleAh, ahIncome, vendorRest, rate: sales.rate, sell, stuck, capped, rankFees, feeOf, book, sellList, salesInfo: sales.info, stat: sales.stat, trend: sales.trend, supplyDays: sales.supplyDays, demand,
+  return { fish, fishWant, merge: mergeOut, steps, shopping: [...shopping.values()], total, peak: fish ? total : peak, resaleVendor, resaleAh, ownedVend, ownedAh, ahIncome, vendorRest, rate: sales.rate, sell, stuck, capped, rankFees, feeOf, book, sellList, salesInfo: sales.info, stat: sales.stat, trend: sales.trend, supplyDays: sales.supplyDays, demand,
     usage: steps.reduce((m, st) => m.set(st.r.id, (m.get(st.r.id) || 0) + (st.to - st.from)), new Map()) };
 }
 
@@ -939,7 +945,7 @@ function render() {
   // "Fewer, longer steps": what the "Most profit" route would gain over it; "Fast AH sales": what both other
   // modes would gain, selling on the AH over "Time to sell" (two more passes each, skipped when slow)
   const sell = sellMode(), quickMode = state.mode === "quick", token = ++CMP_TOKEN;
-  const netOf = x => x.sell === "ah" ? x.resaleAh - x.total : x.sell === "vendor" ? x.resaleVendor - x.total : -x.total;
+  const netOf = x => x.sell === "ah" ? x.resaleAh - x.total - x.ownedAh : x.sell === "vendor" ? x.resaleVendor - x.total - x.ownedVend : -x.total - x.ownedVend;
   const compare = (mode, since) => {
     if (fishOnly || performance.now() - since > 300) return null; // about 50–150 ms a pass
     const keep = [BAGS, BOOK0]; // render reads both from the route it shows
@@ -974,9 +980,9 @@ function render() {
   // "Least gold" weighs gold only, but the time box stays editable: the value is kept for the other routes
   // The answer for the chosen selling mode is the big number; the other totals sit beside it.
   const sums = {
-    none: { big: `Materials${state.patterns !== "trainer" ? " + patterns" : ""} cost`, small: "Materials", val: pl(-p.total), sub: "what you spend" },
-    vendor: { big: "Profit / loss if you vendor everything", small: "If you vendor", val: pl(p.resaleVendor - p.total), sub: `vendor sales ${gold(p.resaleVendor)}` },
-    ah: { big: "Profit / loss if you sell on the AH", small: "If you sell on AH", val: pl(p.resaleAh - p.total), sub: `AH + vendor sales ${gold(p.resaleAh)} (est.)` },
+    none: { big: `Materials${state.patterns !== "trainer" ? " + patterns" : ""} cost`, small: "Materials", val: pl(-p.total), sub: "what you spend" + (p.ownedVend ? `, plus your own materials (${gold(p.ownedVend)} at vendor)` : "") },
+    vendor: { big: "Profit / loss if you vendor everything", small: "If you vendor", val: pl(p.resaleVendor - p.total - p.ownedVend), sub: `vendor sales ${gold(p.resaleVendor)}${p.ownedVend ? `, minus ${gold(p.ownedVend)} your materials would vendor for` : ""}` },
+    ah: { big: "Profit / loss if you sell on the AH", small: "If you sell on AH", val: pl(p.resaleAh - p.total - p.ownedAh), sub: `AH + vendor sales ${gold(p.resaleAh)} (est.)${p.ownedAh ? `, minus ${gold(p.ownedAh)} your materials would sell for` : ""}` },
   };
   if (fishOnly) { sums.none.big = "Lures + ranks cost"; sums.vendor.big = "Profit if you vendor the catch"; sums.ah.big = "Profit if you sell the catch on the AH"; }
   if (quickMode) sums.ah.sub = `AH within a day ${gold(p.ahIncome)} + vendor ${gold(p.vendorRest)} (est.)`;
@@ -1034,9 +1040,9 @@ function render() {
     const name = r.item ? wh(r.item, r.name) : esc(r.name);
     const s = sellInfo(st, p);
     const vend = !showVend ? "" : !s ? `<td class="num c-vend"><span class="muted">—</span></td>`
-      : `<td class="num c-vend${s.vendorBetter ? " better" : ""}" data-label="Vendor">${gold(st.vendor)}<small>${pl(st.vendor - st.cost)}</small></td>`;
+      : `<td class="num c-vend${s.vendorBetter ? " better" : ""}" data-label="Vendor">${gold(st.vendor)}<small>${pl(st.vendor - st.cost - (st.ownVend || 0))}</small></td>`;
     const ret = !s ? `<td class="num c-ret"><span class="muted">—</span></td>`
-      : `<td class="num c-ret${(retVendor ? s.vendorBetter : s.ahBetter) ? " better" : ""}" data-label="${retVendor ? "Vendor" : "AH"}">${gold(retVendor ? st.vendor : st.ah)}<small>${pl((retVendor ? st.vendor : st.ah) - st.cost)}</small></td>`;
+      : `<td class="num c-ret${(retVendor ? s.vendorBetter : s.ahBetter) ? " better" : ""}" data-label="${retVendor ? "Vendor" : "AH"}">${gold(retVendor ? st.vendor : st.ah)}<small>${pl((retVendor ? st.vendor - (st.ownVend || 0) : st.ah - (st.ownAh || 0)) - st.cost)}</small></td>`;
     let html = train + `<tr class="row${open ? " open" : ""}" data-key="${key}" tabindex="0" aria-expanded="${open}">
       <td class="num rng">${st.from}–${st.to}</td>
       <td class="c-craft"><b>${st.crafts} × ${name}</b>${learnTag(st)}<div class="meta">${reag}${r.needs ? ` · needs ${esc(r.needs)}` : ""}${toolsNeed.length ? ` · needs ${toolsNeed.map(esc).join(", ")}` : ""}</div>${
@@ -1058,8 +1064,8 @@ function render() {
         ${toolsNeed.length ? `<div><span class="k">Tools</span><span>${toolsNeed.map(esc).join(", ")}</span><small>bought or made once, the first time a step needs them</small></div>` : ""}
         ${altFact(st)}
         <div><span class="k">Crafts per point</span><span>${(st.crafts / Math.max(1, st.to - st.from)).toFixed(1)}</span><small>${st.crafts} crafts for ${st.to - st.from} points</small></div>
-        ${s ? `<div class="${s.vendorBetter ? "better" : ""}"><span class="k">Vendor everything</span><span>${gold(st.vendor)}</span><small>${pl(st.vendor - st.cost)}</small></div>
-        <div class="${s.ahBetter ? "better" : ""}"><span class="k">Sell on the AH (est.)</span><span>${gold(st.ah)}</span><small>${pl(st.ah - st.cost)} · ${s.note}</small></div>` : ""}
+        ${s ? `<div class="${s.vendorBetter ? "better" : ""}"><span class="k">Vendor everything</span><span>${gold(st.vendor)}</span><small>${pl(st.vendor - st.cost - (st.ownVend || 0))}</small></div>
+        <div class="${s.ahBetter ? "better" : ""}"><span class="k">Sell on the AH (est.)</span><span>${gold(st.ah)}</span><small>${pl(st.ah - st.cost - (st.ownAh || 0))} · ${s.note}</small></div>` : ""}
         ${tags ? `<div><span class="k">Recipe</span><span>${tags}</span></div>` : ""}
       </div></td></tr>`;
     }

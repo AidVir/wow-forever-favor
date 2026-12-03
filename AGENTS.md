@@ -47,6 +47,7 @@ NODE="$LOCALAPPDATA/portable-tools/node-v24.11.0-win-x64/node.exe"
 GH="$LOCALAPPDATA/portable-tools/gh/bin/gh.exe"
 "$NODE" --check leveling.js              # every script you touched
 "$NODE" scripts/check-guides.mjs         # after recipe data changes: 0 should disagree
+"$NODE" scripts/stamp.mjs                # after any JS, CSS or static data change: new ?v= hashes in the pages
 "$NODE" scripts/serve.mjs                # http://localhost:5178/, no cache; or double-click serve.cmd
 "$NODE" scripts/update-client.mjs BUILD  # move recipes.json to a newer client build, no credentials needed
 ```
@@ -58,7 +59,7 @@ The preview proxies `prices.json` and `sales.json` live from GitHub; `--local-da
 **Don't ask before committing or pushing.** When a change is done and checked, commit it and push it to `main`
 yourself, then say that it is pushed. The user wants no "Should I push?" question.
 
-1. `node --check` the touched scripts.
+1. `node --check` the touched scripts, then `node scripts/stamp.mjs` (cache busting; `--check` only reports).
 2. Load every page your change can affect: no console errors, phone width, dark and light. Then use it as a
    player would: can they act on every number (how many, what price, where), and does the advice still make
    sense with thin data (nothing listed, no sales history)? Claude Code runs subagents for this (`CLAUDE.md`).
@@ -66,7 +67,8 @@ yourself, then say that it is pushed. The user wants no "Should I push?" questio
    the page: change both together.
 4. The bot commits to `main` about hourly, so run `git fetch` and `git merge origin/main` before pushing.
    Don't use `pull --rebase` when the local history has merge commits.
-5. The live site can take about 10 minutes to show a push.
+5. GitHub Pages builds in about a minute. Browsers cache pages for 10 minutes, so reload with Ctrl+F5 to see a
+   push sooner; the stamped `?v=` links make sure a fresh page never mixes old and new scripts.
 
 ## Rules
 
