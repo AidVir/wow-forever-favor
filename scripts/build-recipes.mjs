@@ -7,14 +7,14 @@
 //  - nexus-devs/wow-classic-items: trainer skill requirement, recipe items that teach a recipe,
 //    vendor buy prices for reagents (Classic data; Forever-only recipes fall back to a heuristic).
 //
-// Env: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET. Optional FOREVER_BUILD (default 1.60.1.70862).
+// Env: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET. Optional FOREVER_BUILD (default 1.60.1.71139).
 import { writeFile } from "node:fs/promises";
 import { WRIT_ITEM_IDS } from "../data/writs.js";
 import { parseCsv, skillLineAbility, applyShift, CLASSIC_BUILD } from "./learn-levels.mjs";
 import { addExtras, loadTables } from "./client-extras.mjs";
 import { checkGuides } from "./check-guides.mjs";
 
-const BUILD = process.env.FOREVER_BUILD || "1.60.1.70862";
+const BUILD = process.env.FOREVER_BUILD || "1.60.1.71139";
 const PROFS = { 186: "Mining", 171: "Alchemy", 164: "Blacksmithing", 333: "Enchanting", 202: "Engineering", 165: "Leatherworking", 197: "Tailoring", 185: "Cooking", 129: "First Aid" };
 const OUT = new URL("../data/recipes.json", import.meta.url);
 

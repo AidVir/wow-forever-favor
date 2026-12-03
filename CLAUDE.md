@@ -92,9 +92,13 @@ half). `projectPrice(price, trend, days)` only projects falls (max −50%/day, f
 
 **`build-recipes.mjs`** joins:
 - the Blizzard API (recipes and reagents; the Blizzard recipe id equals the SkillLineAbility id),
-- wago.tools DB2 CSVs for client build 1.60.1.70862 (SkillLineAbility colours, ItemSparse patterns,
+- wago.tools DB2 CSVs for client build 1.60.1.71139 (SkillLineAbility colours, ItemSparse patterns,
   SpellCastingRequirements/SpellFocusObject stations, SpellCooldowns),
 - nexus-devs `wow-classic-items` (trainer skill, `vendorPrice`, `createdBy`).
+
+`node scripts/update-client.mjs <build>` moves an existing `recipes.json` to a newer client build without Blizzard
+credentials (reagents, skill ranges, sell prices, tools; no new recipes). Hotfixes missing from the client tables go in
+`HOTFIXES` in `scripts/client-extras.mjs` (applied by both scripts).
 
 It drops:
 - Season of Discovery recipes,

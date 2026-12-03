@@ -45,6 +45,27 @@ export function applyVendorRecipes(rec) {
   return n;
 }
 
+// Blizzard hotfixes that are not in the client tables (worldofwarcraft.blizzard.com/en-us/news/24315281), by recipe id.
+// `swap` = [old reagent, new reagent]; `qty` = [reagent, new count]; `set` = other fields. Safe to apply twice.
+export const HOTFIXES = {
+  56881: { swap: [10284, 2678], qty: [6889, 1] }, // Skywall Souffle, Dec 1: Mild Spices (was Simple Flour), one Small Egg
+  56882: { swap: [10284, 2678] }, // Pincer Bites, Dec 1: Mild Spices (was Simple Flour)
+  56756: { swap: [2570, 2589] }, // SAF-T Tabs, Dec 1: Linen Cloth (was Linen Cloak)
+  56758: { swap: [2570, 2589] }, // SAF-T Copper Bomb, Dec 1: Linen Cloth (was Linen Cloak)
+  5327: { set: { source: "item", recipeItems: [], src: { k: "quest", quest: "The Old Ways", faction: "Horde" } } }, // Orcish War Leggings, Nov 17: recipe item from the quest
+};
+export function applyHotfixes(rec) {
+  let n = 0;
+  for (const p of rec.professions) for (const r of p.recipes) {
+    const h = HOTFIXES[r.id]; if (!h) continue;
+    if (h.swap) r.reagents = r.reagents.map(([id, q]) => [id === h.swap[0] ? h.swap[1] : id, q]);
+    if (h.qty) r.reagents = r.reagents.map(([id, q]) => [id, id === h.qty[0] ? h.qty[1] : q]);
+    Object.assign(r, h.set);
+    n++;
+  }
+  return n;
+}
+
 export const VENDOR_TOOLS = new Set([5956 /* Blacksmith Hammer */, 2901 /* Mining Pick */, 7005 /* Skinning Knife */, 4471 /* Flint and Tinder */]);
 const IGNORE_CATEGORIES = new Set([12 /* Philosopher's Stone: transmutes, excluded anyway */]);
 
@@ -130,7 +151,8 @@ export function addExtras(rec, { sla, totems, cats, sparse, skills = [], wci }) 
   rec.tools = tools;
   const trained = applyTrainer(rec, sla);
   applyVendorRecipes(rec);
-  return { withTools, withSource, trained };
+  const hotfixed = applyHotfixes(rec);
+  return { withTools, withSource, trained, hotfixed };
 }
 
 // Training cost + Forever learn skill per trainer recipe, and rank fees per profession.
