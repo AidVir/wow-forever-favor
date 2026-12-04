@@ -39,7 +39,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 - AH resale is an estimate: cancelled listings count like bought ones, and the leveling page doesn't model
   deposits or undercutting (Fast AH sales assumes a 3% undercut).
 - Trainer prices and Forever learn skills come from Wowhead (`data/trainer.json`); refresh by hand after a patch.
-- Specialization recipes come from Wowhead (`data/specs.json`); refresh by hand after a patch. The money-making page does not filter them yet.
+- Specialization recipes come from Wowhead (`data/specs.json`); refresh by hand after a patch. The money-making page tags them in red but doesn't filter them.
 - Some vendor prices come from Classic data.
 - `update-client.mjs` adds no new recipes. That needs `build-recipes.mjs` with Battle.net credentials.
 

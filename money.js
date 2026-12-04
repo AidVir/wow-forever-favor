@@ -87,6 +87,14 @@ function patternCost(book, r) {
   for (const id of r.recipeItems) for (const c of [minPrice(book, id), vendorOk ? ITEMS[id]?.v : null]) if (c != null && (!best || c < best.cost)) best = { cost: c, id };
   return best || { cost: null, unknown: true };
 }
+// A red tag on crafts that need a quest first: a specialization (Armorsmith, Gnomish Engineer, ...) or a
+// quest-reward pattern nobody sells on the AH. Shown only; the list doesn't filter them.
+function gateText(r, pat) {
+  if (r.spec) { const n = REC.specs?.[r.spec]?.name || "a specialization"; return { short: `${n} only`.toUpperCase(), long: `Needs the ${n} specialization, learned from a quest chain` }; }
+  if (r.src?.k === "quest" && (!pat || pat.unknown)) return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
+  return null;
+}
+const gateTag = (r, pat) => (g => g ? ` <span class="tag gate" title="${esc(g.long)}">⚠ ${esc(g.short)}</span>` : "")(gateText(r, pat));
 function usable(r, profs, book) {
   if ((profs.get(r.prof) ?? 0) < r.learn) return "skill";
   if (r.needs && RARE_STATIONS.has(r.needs) && !state.rare) return "station";
@@ -357,7 +365,7 @@ function detail(e, sales) {
       <div><h3>Selling${r.qty > 1 ? ` (${r.qty} per craft)` : ""}</h3><ul class="mm-kv">${sell}</ul></div>
       <div><h3>Market</h3><ul class="mm-kv">${market}</ul></div>
     </div>
-    ${flags}${pat}
+    ${flags}${pat}${(g => g ? `<p class="fine gate-note">⚠ ${esc(g.long)}</p>` : "")(gateText(r, e.pat))}
     <p class="fine">${esc(r.prof)}${r.isNew ? " · new in Forever" : ""} · learn ${r.learn}${r.est ? " (est.)" : ""} · <span class="o">${r.yellow}</span> <span class="y">${r.green}</span> <span class="gr">${r.grey}</span>${r.needs ? ` · needs ${esc(r.needs)}` : ""}</p>
   </td></tr>`;
 }
@@ -398,7 +406,7 @@ function render() {
     const market = e.toVendor ? `<span class="muted">vendor</span>`
       : `<span title="Units taken off the AH per day: bought, or cancelled by the seller (the API can't tell them apart)">${rate(e.perDay)}/day off AH</span>${e.guess ? "*" : ""}<small>${n0(e.nListed)} listed${e.supplyDays != null && e.nListed ? ` · ${rate(e.supplyDays)} d` : ""}</small>`;
     return `<tr class="row${open ? " open" : ""}${e.profit <= 0 ? " mm-loss" : ""}" data-id="${r.id}" tabindex="0" aria-expanded="${open}">
-      <td><div class="crate"><span class="caret">▸</span><div><b>${wh(e.id, r.name)}</b><div class="meta mm-sub">${tags}</div></div></div></td>
+      <td><div class="crate"><span class="caret">▸</span><div><b>${wh(e.id, r.name)}</b>${gateTag(r, e.pat)}<div class="meta mm-sub">${tags}</div></div></div></td>
       <td class="num">${gold(e.sellUnit)}${arrow(e.tr)}<small>${e.toVendor ? "vendor price" : `you get · ${e.st.avg != null && e.minList != null && e.st.avg < e.minList ? "sold avg" : e.minList != null ? "listed" : "sold avg"} ${gold(e.today)}`}</small></td>
       <td class="num">${gold(e.cost)}${e.flags.some(f => f[0] === "thin reagents") ? `<small>top ${gold(e.top.cost)}</small>` : ""}</td>
       <td class="num">${pl(e.profit)}<small>${e.cost > 0 ? pct(e.margin) + " margin" : ""}</small></td>

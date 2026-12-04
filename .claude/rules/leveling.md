@@ -113,7 +113,7 @@ paths:
   field `specialization`), applied by `applySpecs()` in `client-extras.mjs`. "Specialization" select `#spec` (shown only
   for those professions), `state.spec` = {prof: id} saved as `lv:spec`, link key `sp`. `allowed()` drops spec recipes
   unless `specOk()` (default none). Steps with a spec recipe or a free quest pattern get a red `.tag.gate` (`gateText()`:
-  "⚠ ARMORSMITH ONLY" / "⚠ QUEST"). Money making doesn't use `spec` yet. `scripts/client-extras.mjs` writes `tools`
+  "⚠ ARMORSMITH ONLY" / "⚠ QUEST"). Money making only tags them (`gateTag()` in money.js). `scripts/client-extras.mjs` writes `tools`
   and `src` without Blizzard credentials (`node scripts/client-extras.mjs`); `build-recipes.mjs` runs it too.
 - **Learn skill:** trainer recipes use Classic's learn skill shifted by how far Forever moved the
   yellow threshold (`scripts/learn-levels.mjs`, also used by `build-recipes.mjs`). Run
