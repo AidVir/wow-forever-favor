@@ -28,3 +28,8 @@ proven optimum. `priceSet()` prices the chosen writs on one shrinking order book
 
 **Saved:** `wr:goal`, `wr:start`, `wr:skip`, `wr:run:<faction>` (today's ticks; the first tick freezes the route), and
 `lv:level` / `lv:hourValue` shared with leveling. The reset at 04:00 UTC (`RESET_UTC`) is an assumption.
+
+**Shopping list export:** "Copy for Auctionator" (`aucList()` in `common.js`, the format leveling uses; AH items only,
+bought writs included, list `WFF Writs <start>`) and "Copy as text" (AH, vendor and craft lines), from the open writs
+only. Buttons use `data-copy` in the `#route` click handler; a hidden `textarea[data-copy-box]` shows the text when the
+clipboard is refused.

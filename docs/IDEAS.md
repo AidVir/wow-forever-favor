@@ -6,7 +6,7 @@ Written 2026-11-08, four days after WoW Forever launched. The text below is the 
 
 | Idea | State |
 |---|---|
-| 1 Share link + export | Leveling page only (share link, Auctionator and text export, no CSV) |
+| 1 Share link + export | Leveling: share link, Auctionator and text export; writs daily route: Auctionator and text export; no CSV |
 | 2 Legacy perks + owned materials | Owned materials and Working Overtime done; Bartering, Master Chef not |
 | 6 Trainer fees | Done |
 | 10 Market overview | Partly: item lookup on Money making, only for items the bot scans |

@@ -12,7 +12,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
   ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
-- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place.
+- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text.
 - **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
 - **Deploy:** `.nojekyll`; `scripts/stamp.mjs` puts content hashes on scripts, CSS and static JSON (live ~1 min after a push, Ctrl+F5).
 - **Price bot:** hourly snapshots, listings off the AH, 7-day trends, for the EU PvP houses.

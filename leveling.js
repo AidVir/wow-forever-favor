@@ -1,4 +1,4 @@
-import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel } from "./common.js";
+import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard } from "./common.js";
 import { FISH_SECONDS, catchChance, catchesPerPoint, spotYield, lureOptions, openSpots, seasonFish, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
 const RARE_STATIONS = new Set(["Black Anvil", "Black Forge", "Arcane Forge", "Moonwell", "Icebellow Anvil", "Master Forge", "Anarchist's Workbench"]);
@@ -921,18 +921,9 @@ function renderFish(p) {
   }).join("") + f.ranks.filter(k => !done.has(k.name)).map(rankRow).join("") || `<tr><td colspan="6" class="empty">Nothing to plan.</td></tr>`;
 }
 
-// Shopping-list export. Auctionator's import box (Shopping tab → Import) takes one list per line:
-// `List name^term^term…`, where each term is an advanced search string of 14 ";"-separated fields:
-// query;category;minItemLevel;maxItemLevel;minLevel;maxLevel;minCraftedLevel;maxCraftedLevel;
-// minPrice;maxPrice;quality;tier;expansion;quantity. A query wrapped in "" is an exact-name search,
-// tier "#" means none, empty fields mean any. Source (Auctionator v284, Classic build):
-// Source/Shopping/ImportExport.lua (GetBatchExportString / BatchImportFromString split on "\n" and "^"),
-// Source/Search/Advanced.lua (SplitAdvancedSearch / ReconstituteAdvancedSearch), Constants/Main.lua
-// (AdvancedSearchDivider = ";"), mirrored at
-// https://github.com/zhaochengw/WOW-AddOns-Classic/tree/HEAD/Auctionator/Source (upstream Auctionator repo is no longer on GitHub).
+// Shopping-list export: an Auctionator import string (format in common.js aucList) and plain text.
 let EXPORT = { auc: "", txt: "" };
 const goldText = c => gold(c).replace(/<[^>]+>/g, "");
-const aucTerm = (name, qty) => [`"${name}"`, "", "", "", "", "", "", "", "", "", "", "#", "", qty].join(";");
 // Shopping list: what an item is for, when it's raw material for something the route crafts from it
 // (Silk Cloth -> "for Bolt of Silk Cloth"); reagents used as they are say nothing
 let REAGENT_IDS = { prof: null, ids: new Set() };
@@ -965,11 +956,9 @@ function patternRows(list) {
 }
 function shopExport(shop, listName, patterns = []) {
   const name = id => ITEMS[id]?.n;
-  // "^", ";" and line breaks are the format's separators, so keep them out of names.
-  const clean = s => String(s).replace(/[\^;\r\n"]/g, " ").trim();
   const ah = shop.filter(e => e.ah > 0 && name(e.id));
   const pats = patterns.filter(x => x.pc.how === "ah" && name(x.pc.id));
-  const auc = ah.length || pats.length ? [clean(listName), ...pats.map(x => aucTerm(clean(name(x.pc.id)), 1)), ...ah.map(e => aucTerm(clean(name(e.id)), e.ah))].join("^") : "";
+  const auc = aucList(listName, [...pats.map(x => [name(x.pc.id), 1]), ...ah.map(e => [name(e.id), e.ah])]);
   const lines = [
     ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?")})`),
     ...ah.map(e => `${e.ah}x ${name(e.id)} (pay up to ${goldText(e.top)})`),
@@ -981,15 +970,7 @@ function shopExport(shop, listName, patterns = []) {
 let copyTimer = 0;
 async function copyText(text) {
   if (!text) return;
-  let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch { /* insecure context or denied: fall back */ }
-  if (!ok) {
-    const ta = document.createElement("textarea");
-    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    try { ok = document.execCommand("copy"); } catch { ok = false; }
-    ta.remove();
-  }
+  const ok = await copyToClipboard(text);
   const msg = $("#copyMsg");
   msg.textContent = ok ? "Copied" : "Couldn't copy: press Ctrl+C on the selected text below";
   // Last resort: show the text (whichever button was pressed) in the box, selected, for a manual copy.

@@ -163,6 +163,6 @@ paths:
   and for step outputs later steps use (`KEPT`).
 - **Thin markets:** an item put on the AH with `THIN_MARKET` (10) or fewer listed gets "only N listed: the price may not
   hold" in the sell table; when such items make 20%+ of the AH sales the summary says so in red.
-- **Shopping-list export:** `shopExport()` builds an Auctionator import string (`WFF <Profession> <from>-<to>^"Item";;;;;;;;;;;#;;qty^…`,
+- **Shopping-list export:** `shopExport()` builds an Auctionator import string (via `aucList()` / `copyToClipboard()` in `common.js`, shared with the writs route) (`WFF <Profession> <from>-<to>^"Item";;;;;;;;;;;#;;qty^…`,
   AH patterns (qty 1) and AH items, exact names + quantity; the text export adds vendor patterns and "pay up to"; format from Auctionator's `ImportExport.lua` / `Search/Advanced.lua`) and
   a plain "20x Item" text (vendor items marked); "Copy for Auctionator" / "Copy as text" and a textarea in `details.export`.

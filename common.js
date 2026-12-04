@@ -80,6 +80,33 @@ function paintFaction(state) {
 }
 export const wh = (id, text) => `<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
+// Auctionator shopping-list import string (Shopping tab → Import): `List name^term^term…`, each term an
+// advanced search of 14 ";"-separated fields: query;category;minItemLevel;maxItemLevel;minLevel;maxLevel;
+// minCraftedLevel;maxCraftedLevel;minPrice;maxPrice;quality;tier;expansion;quantity. A query wrapped in ""
+// is an exact-name search, tier "#" means none, empty fields mean any. Source (Auctionator v284, Classic):
+// Source/Shopping/ImportExport.lua, Source/Search/Advanced.lua, Constants/Main.lua, mirrored at
+// https://github.com/zhaochengw/WOW-AddOns-Classic/tree/HEAD/Auctionator/Source (upstream repo is gone).
+// items: [[name, qty]]; returns "" when there is nothing to buy.
+export function aucList(listName, items) {
+  // "^", ";", quotes and line breaks are the format's separators, so keep them out of names
+  const clean = s => String(s).replace(/[\^;\r\n"]/g, " ").trim();
+  const term = (n, q) => [`"${clean(n)}"`, "", "", "", "", "", "", "", "", "", "", "#", "", q].join(";");
+  const ok = items.filter(([n, q]) => n && q > 0);
+  return ok.length ? [clean(listName), ...ok.map(([n, q]) => term(n, q))].join("^") : "";
+}
+// Copies text; true when it worked (clipboard API, then the old execCommand way for insecure pages)
+export async function copyToClipboard(text) {
+  if (!text) return false;
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* insecure context or denied: fall back */ }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
 // --- cost / sales models used by money.js (leveling.js still has its own copies; it can switch to these) ---
 // Cheapest way to get `qty` of an item right now: vendor (unlimited), AH (walks the order book for
 // the whole quantity, it does not consume it), or crafting it from a recipe ctx.can(r) allows, up to

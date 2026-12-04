@@ -1,7 +1,7 @@
 // Daily route for Craftsman's Writs: which of the cheapest writs to hand in today and in what order.
 // Data: data/writ-turnins.json (scripts/build-writ-turnins.mjs). The constants below are the rules; the
 // "How the daily route works" block on writs.html repeats them, so change both together.
-import { $, store, esc, gold, makeBook, buyCost, consume, acquire, wh } from "./common.js";
+import { $, store, esc, gold, makeBook, buyCost, consume, acquire, wh, aucList, copyToClipboard } from "./common.js";
 import { WRITS } from "./data/writs.js";
 
 export const RUN_SPEED = 7;        // yards per second on foot
@@ -218,6 +218,7 @@ export function setupRoute(turnins, redraw) {
   $("#rtStart").onchange = e => { S.start[LAST.faction] = e.target.value; store.set("wr:start", S.start); redraw(); };
   $("#route").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.copy) { copyShop(b.dataset.copy); return; }
     const f = LAST.faction;
     if (b.dataset.skip) S.skip.add(+b.dataset.skip);
     else if (b.id === "rtUnskip") S.skip.clear();
@@ -298,10 +299,27 @@ export function drawRoute(ctx) {
   const sum = { ah: new Map(), vendor: new Map(), craft: new Map() };
   for (const c of route.set) if (!done.has(c.id)) for (const [k, id, q] of c.p.plan) sum[k]?.set(id, (sum[k].get(id) || 0) + q);
   const recipes = new Map(REC.professions.flatMap(p => p.recipes.map(r => [r.id, r])));
-  const list = (title, m, item) => m.size ? `<div><h4 class="eyebrow">${title}</h4><ul>${[...m].map(([id, q]) => item(id, q)).join("")}</ul></div>` : "";
+  const profOf = new Map(REC.professions.flatMap(p => p.recipes.map(r => [r.id, p.name])));
+  // crafts in making order: an intermediate (a bolt) before the craft that uses it (the mask)
+  const crafts = [...sum.craft].map(([id]) => recipes.get(id));
+  const depth = (r, seen = new Set()) => seen.has(r) ? 0 : 1 + Math.max(0, ...crafts.filter(u => u.reagents.some(([rid]) => rid === r.item)).map(u => depth(u, new Set([...seen, r]))));
+  sum.craft = new Map([...sum.craft].sort(([a], [b]) => depth(recipes.get(b)) - depth(recipes.get(a))));
+  const list =(title, m, item) => m.size ? `<div><h4 class="eyebrow">${title}</h4><ul>${[...m].map(([id, q]) => item(id, q)).join("")}</ul></div>` : "";
   const line = (id, q) => `<li>${q} × ${wh(id, name(id))}</li>`;
   const shop = list("Auction house", sum.ah, line) + list("Vendor", sum.vendor, line)
-    + list("Craft", sum.craft, (id, q) => { const r = recipes.get(id); return line(r.item, q * r.qty); });
+    + list("Craft, in this order", sum.craft,(id, q) => { const r = recipes.get(id); return line(r.item, q * r.qty); });
+  // export: Auctionator gets the AH items (writs included when bought), the text gets everything
+  const listName = `WFF Writs ${startName(faction)}`;
+  EXPORT.auc = aucList(listName, [...sum.ah].map(([id, q]) => [REC.items[id]?.n, q]));
+  const txt = [...[...sum.ah].map(([id, q]) => `${q}x ${name(id)} (AH)`), ...[...sum.vendor].map(([id, q]) => `${q}x ${name(id)} (vendor)`),
+    ...[...sum.craft].map(([id, q]) => { const r = recipes.get(id); return `craft ${q * r.qty}x ${name(r.item)} (${profOf.get(id)})`; })];
+  EXPORT.txt = txt.length ? `${listName}\n${txt.join("\n")}` : "";
+  const exportBox = shop ? `<div class="export-btns rt-export">
+      <button type="button" class="chip" data-copy="auc"${EXPORT.auc ? "" : " disabled"} title="Paste in Auctionator: Shopping tab → Import">Copy for Auctionator</button>
+      <button type="button" class="chip" data-copy="txt">Copy as text</button>
+      <span class="copy-msg" role="status" aria-live="polite" data-copy-msg></span></div>
+    <p class="hint">Auctionator gets the AH items only: in game open its Shopping tab, click Import and paste. "Copy as text" lists vendor items and crafts too.</p>
+    <textarea readonly rows="3" spellcheck="false" hidden data-copy-box aria-label="Shopping list to copy by hand"></textarea>` : "";
 
   const nx = route.next, hourly = S.hour * 10000 / 3600;
   const next = nx ? `<p class="hint">Not in the route: the best extra stop is <b>${esc(nx.zone)}</b>, +${nx.rep} rep (${nx.count} writ${nx.count > 1 ? "s" : ""}) for ${gold(nx.cost)} and ${about(nx.secs)}. Counting your time that is ${gold((nx.cost + nx.secs * hourly) / nx.rep * 100)} per 100 rep; this route is ${gold((route.cost + route.secs * hourly) / route.rep * 100)}. Raise the goal to add it.</p>` : "";
@@ -314,14 +332,23 @@ export function drawRoute(ctx) {
       <div><span class="eyebrow">Time (estimate)</span><b>${about(route.secs)}</b><small>${mins(route.travel)} of it travel, one way</small></div>
     </div>
     ${short}${own1}
-    <details class="more" data-route-shop${shopOpen ? " open" : ""}><summary>Shopping list <small>before you leave ${esc(startName(faction))}</small></summary><div class="rt-shop">${shop || `<p class="hint">Nothing left to get.</p>`}</div></details>
+    <details class="more" data-route-shop${shopOpen ? " open" : ""}><summary>Shopping list <small>before you leave ${esc(startName(faction))}</small></summary><div class="rt-shop">${shop || `<p class="hint">Nothing left to get.</p>`}</div>${exportBox}</details>
     <ol class="rt-stops">${route.stops.map(stop).join("")}</ol>
     ${next}
     <p class="hint">${locked ? `Route kept from your first tick today. <button class="linkbtn" id="rtNew">Plan another without the done ones</button>` : ""}${doneNote}${skipNote}</p>
     <p class="hint">Left out: ${unknown} writ${unknown === 1 ? "" : "s"} whose turn-in nobody has published yet${lowLevel ? `, ${lowLevel} in zones above level ${S.level}` : ""}. Ticks clear at ${String(RESET_UTC).padStart(2, "0")}:00 UTC, which is an assumption.</p>`;
   $("[data-route-shop]").ontoggle = e => { shopOpen = e.target.open; };
 }
-let shopOpen = false, SINGLES = null;
+let shopOpen = false, SINGLES = null, EXPORT = { auc: "", txt: "" }, copyTimer = 0;
+async function copyShop(kind) {
+  const text = EXPORT[kind], msg = $("[data-copy-msg]"); if (!text || !msg) return;
+  const ok = await copyToClipboard(text);
+  msg.textContent = ok ? "Copied" : "Couldn't copy: press Ctrl+C on the selected text below";
+  // last resort: show the text, selected, for a manual copy
+  const box = $("[data-copy-box]");
+  if (ok) box.hidden = true; else { box.hidden = false; box.value = text; box.focus(); box.select(); }
+  clearTimeout(copyTimer); copyTimer = setTimeout(() => { const m = $("[data-copy-msg]"); if (m) m.textContent = ""; }, 2000);
+}
 // price of one writ on its own (fresh order book), used to choose
 function single(id, ctx) {
   SINGLES ||= costContext(ctx.REC, makeBook(ctx.PRICES, ctx.faction, ctx.neutral), ctx.profs);
