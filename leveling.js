@@ -9,7 +9,7 @@ const state = {
   from: store.get("lv:from", 1),
   to: store.get("lv:to", 300),
   // "all" used to be the default; nobody owns every pattern, so old saved "all" choices move to "buyable" once
-  patterns: (v => ["all", "buyable", "vendor", "trainer"].includes(v) && !(v === "all" && !store.get("lv:patternsV2", false)) ? v : "buyable")(store.get("lv:patterns", "buyable")),
+  patterns: (v => ["all", "buyable", "quest", "vendor", "trainer"].includes(v) && !(v === "all" && !store.get("lv:patternsV2", false)) ? v : "buyable")(store.get("lv:patterns", "buyable")),
   time: store.get("lv:time", 5),
   level: store.get("lv:level", 60),
   // route shape: "afk" = fewer, longer steps (big batches); "profit" = cheapest recipe at every point
@@ -29,6 +29,8 @@ const state = {
   otOn: store.get("lv:otOn", false), // Legacy perk Working Overtime on/off, and its points (1–5)
   otPts: (v => v >= 1 && v <= 5 ? v : 5)(Math.round(store.get("lv:otPts", 5))),
   owned: store.get("lv:owned", ""), // "Materials I already have": pasted "20x Linen Cloth" lines
+  // specialization per profession (spell id from recipes.json specs, 0 = none): {Blacksmithing: 9788, ...}
+  spec: (v => v && typeof v === "object" ? v : {})(store.get("lv:spec", {})),
 
 };
 let PRICES, REC, ITEMS, FISH, FISH_IDS = new Set(); // FISH_IDS: everything fishing can catch
@@ -147,15 +149,25 @@ let SHOWN_STATIONS = null;
 let EFF_POLE = null; // fishing pole bonus usable at the character level (fitPole)
 function allowed(r, stations = true) {
   if (state.excluded.has(r.id)) return false;
+  if (r.spec && !specOk(r.spec)) return false; // Armorsmith, Gnomish Engineer, Tribal Leatherworking ... only when chosen
   if (stations && r.needs && state.stationsOff.has(r.needs) && (!SHOWN_STATIONS || SHOWN_STATIONS.has(r.needs))) return false;
   if (r.source === "item") {
     if (state.patterns === "trainer") return false;
     if (otherFaction(r) && patternCost(BOOK0, r).unknown) return false; // other faction's vendor / quest, not on the AH
-    if (state.patterns === "vendor" && (!["vendor", "quest"].includes(r.src?.k) || otherFaction(r))) return false;
-    if (state.patterns === "buyable" && patternCost(BOOK0, r).unknown) return false;
+    if (state.patterns === "vendor" && (r.src?.k !== "vendor" || otherFaction(r))) return false;
+    if ((state.patterns === "buyable" || state.patterns === "quest") && patternCost(BOOK0, r).unknown) return false;
   }
   return true;
 }
+// Quest-reward patterns count only when "Recipes I can use" includes quests (or every pattern); by default a
+// quest pattern is used only when someone lists it on the AH.
+const questOk = () => state.patterns === "quest" || state.patterns === "all";
+// The specialization chosen for the current profession (a Master smith also has Weaponsmith).
+function specOk(id) {
+  const mine = Number(state.spec[state.prof]) || 0;
+  return !!mine && (mine === id || REC.specs?.[mine]?.parent === id);
+}
+const specName = id => REC.specs?.[id]?.name || "a specialization";
 // A pattern whose vendor or quest is only for the other faction can only be bought on the AH.
 const otherFaction = r => { const f = r.src?.faction; return !!f && f !== "Both" && f.toLowerCase() !== state.faction; };
 // One-time cost to learn a pattern recipe: the cheapest of the teaching item on the AH, its vendor
@@ -173,7 +185,7 @@ function patternCost(book, r) {
   }
   const s = r.src;
   if (s?.k === "vendor" && s.cost != null && !otherFaction(r) && (!best || s.cost < best.cost)) best = { cost: s.cost, how: "vendor" };
-  if (s?.k === "quest" && !otherFaction(r) && !best) best = { cost: 0, how: "quest" };
+  if (s?.k === "quest" && questOk() && !otherFaction(r) && !best) best = { cost: 0, how: "quest" };
   return best || { cost: 0, unknown: true };
 }
 // Where a pattern comes from, for the step's tag and details.
@@ -864,14 +876,26 @@ function altFact(st) {
 // How a step's recipe is learned. The row only tags patterns (something you have to get); trainer and
 // starting recipes, and the skill a pattern is usable from, are in the details (learnText).
 function learnTag(st) {
+  const gate = gateText(st);
+  return (gate ? ` <span class="tag gate" title="${esc(gate.long)}">⚠ ${esc(gate.short)}</span>` : "") + patTag(st);
+}
+// Steps you can't do by just paying: a quest-reward pattern, or a specialization learned from a quest chain.
+function gateText(st) {
   const r = st.r;
-  if (r.source !== "item") return "";
+  if (r.spec) return { short: `${specName(r.spec)} only`.toUpperCase(), long: `Needs the ${specName(r.spec)} specialization, learned from a quest chain` };
+  if (r.source === "item" && st.pattern?.how === "quest") return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
+  return null;
+}
+function patTag(st) {
+  const r = st.r;
+  if (r.source !== "item" || st.pattern?.how === "quest") return "";
   const price = st.patPaid ? "pattern " + gold(st.patPaid) : st.pattern?.unknown ? "pattern: price unknown" : st.pattern?.how === "quest" ? "pattern: quest" : st.pattern?.how === "owned" ? "pattern: in your bags" : st.pattern?.cost ? "pattern: bought earlier" : "pattern";
   return ` <span class="tag pat" title="${esc(patternText(r, st.pattern).replace(/<[^>]+>/g, ""))}">${price}</span>`;
 }
 function learnText(st) {
   const r = st.r, at = r.learn;
   if (r.source === "auto") return "Known from the start (every character has it)";
+  if (r.spec && r.source === "trainer") return `From a ${esc(specName(r.spec))} trainer at skill ${at}: you need the ${esc(specName(r.spec))} specialization (a quest chain) first${r.train ? `, costs ${gold(r.train)}` : ""}`;
   if (r.source === "trainer") return `From your ${esc(r.prof || state.prof)} trainer at skill ${at}${r.train ? `, costs ${gold(r.train)}` : ", fee not in our data"}${st.patPaid ? " (paid on this step)" : r.train ? " (learned on an earlier step)" : ""}`;
   if (r.source === "item") return `${patternText(r, st.pattern)}; usable from skill ${at}`;
   return `Learn at skill ${at}`;
@@ -989,6 +1013,13 @@ function render() {
   // station toggles: only stations recipes of this profession in this range can use (none: the control is hidden)
   const stations = stationsFor(prof);
   SHOWN_STATIONS = new Set(stations);
+  // specialization select: only for professions that have them (Blacksmithing, Leatherworking, Engineering)
+  const specs = Object.entries(REC.specs || {}).filter(([, s]) => s.prof === state.prof);
+  $("#specCtl").hidden = $("#specHint").hidden = !specs.length;
+  if (specs.length) {
+    const cur = Number(state.spec[state.prof]) || 0;
+    $("#spec").innerHTML = `<option value="0">None (leave specialization recipes out)</option>` + specs.map(([id, s]) => `<option value="${id}" ${Number(id) === cur ? "selected" : ""}>${esc(s.name)}${s.parent ? ` (+ ${esc(REC.specs[s.parent]?.name || "")})` : ""}</option>`).join("");
+  }
   $("#stations").innerHTML = stations.map(n => `<label class="chk"><input type="checkbox" data-station="${esc(n)}" ${state.stationsOff.has(n) ? "" : "checked"}> ${esc(n)}</label>`).join("");
 
   const t0 = performance.now();
@@ -1102,7 +1133,7 @@ function render() {
       : `<td class="num c-ret${(retVendor ? s.vendorBetter : s.ahBetter) ? " better" : ""}" data-label="${retVendor ? "Vendor" : "AH"}">${gold(retVendor ? st.vendor : st.ah)}<small>${pl((retVendor ? st.vendor - (st.ownVend || 0) : st.ah - (st.ownAh || 0)) - st.cost)}</small></td>`;
     let html = train + `<tr class="row${open ? " open" : ""}" data-key="${key}" tabindex="0" aria-expanded="${open}">
       <td class="num rng">${st.from}–${st.to}</td>
-      <td class="c-craft"><b>${st.crafts} × ${name}</b>${learnTag(st)}<div class="meta">${reag}${r.needs ? ` · needs ${esc(r.needs)}` : ""}${toolsNeed.length ? ` · needs ${toolsNeed.map(esc).join(", ")}` : ""}</div>${
+      <td class="c-craft"><b>${st.crafts} × ${name}</b>${learnTag(st)}${(g => g ? `<div class="meta gate-note">${esc(g.long)}</div>` : "")(gateText(st))}<div class="meta">${reag}${r.needs ? ` · needs ${esc(r.needs)}` : ""}${toolsNeed.length ? ` · needs ${toolsNeed.map(esc).join(", ")}` : ""}</div>${
         toolsGot.length || kept ? `<div class="meta step-act">${[toolsGot.length ? `<span class="act-tool">First: ${toolsGot.join(", ")}</span>` : "", kept ? `<span class="act-keep">Keep ${kept} for later steps</span>` : ""].filter(Boolean).join(" · ")}</div>` : ""}${used.length || fromBags ? `<div class="meta">${[fromBags ? "uses your bags" : "", used.length ? "uses earlier crafts" : ""].filter(Boolean).join(" · ")}</div>` : ""}${s?.speed ? `<div class="meta">${s.speed}</div>` : ""}</td>
       <td class="num c-cost" data-label="Cost">${gold(st.cost)}${st.once ? `<small>incl. ${[st.patPaid ? (r.source === "trainer" ? "training " : "pattern ") + gold(st.patPaid) : "", st.once - st.patPaid > 0 ? "tools " + gold(st.once - st.patPaid) : ""].filter(Boolean).join(", ")}</small>` : ""}</td>
       ${vend}${ret}
@@ -1169,7 +1200,10 @@ function render() {
   $("#aucStr").value = EXPORT.auc;
   $("#copyAuc").disabled = !EXPORT.auc; $("#copyTxt").disabled = !EXPORT.txt;
   renderOwned(); // "have N" on the shopping list, owned items the route needs but doesn't buy, the box's hint
-  $("#excl").innerHTML = state.excluded.size ? `Excluded: ${[...state.excluded].map(id => { const r = prof.recipes.find(x => x.id === id); return r ? `<button class="chip" data-unex="${id}">${esc(r.name)} ✕</button>` : ""; }).join(" ")}` : "";
+  const mySpec = Number(state.spec[state.prof]) || 0;
+  const specNote = REC.specs?.[mySpec]?.prof === state.prof && !fishMode()
+    ? `Specialization: <b>${esc(specName(mySpec))}</b> (steps marked ⚠ need it; change it under More options). ` : "";
+  $("#excl").innerHTML = specNote + (state.excluded.size ? `Excluded: ${[...state.excluded].map(id => { const r = prof.recipes.find(x => x.id === id); return r ? `<button class="chip" data-unex="${id}">${esc(r.name)} ✕</button>` : ""; }).join(" ")}` : "");
   $("#perf").textContent = `Planned in ${Math.round(performance.now() - t0)} ms`;
 }
 
@@ -1181,6 +1215,7 @@ function bind() {
   $("#from").oninput = e => set("from", Math.max(1, Math.min(299, Number(e.target.value) || 1)));
   $("#to").oninput = e => set("to", Math.max(2, Math.min(300, Number(e.target.value) || 300)));
   $("#patterns").onchange = e => { store.set("lv:patternsV2", true); set("patterns", e.target.value); };
+  $("#spec").onchange = e => { state.spec = { ...state.spec, [state.prof]: Number(e.target.value) || 0 }; store.set("lv:spec", state.spec); render(); };
   $("#time").oninput = e => set("time", Math.max(0, Number(e.target.value) || 0));
   $("#level").oninput = e => set("level", Math.max(1, Math.min(60, Number(e.target.value) || 60)));
   $("#mode").onchange = e => set("mode", e.target.value);
@@ -1315,6 +1350,7 @@ function planHash() {
     lvl: state.level, t: state.time, wait: state.wait, m: state.mode, mine: +state.mining, bw: +state.neutral, ot: state.otOn ? state.otPts : 0 });
   if (fishMode()) { q.set("ff", state.ffrom); q.set("ft", state.fto); q.set("pole", state.pole); q.set("cast", state.castSec); q.set("hv", state.hourValue); q.set("cook", +state.cookCatch); }
   if (state.excluded.size) q.set("ex", [...state.excluded].join("."));
+  if (state.spec[state.prof]) q.set("sp", state.spec[state.prof]);
   const own = ownedHashPart(); if (own) q.set("own", own);
   return q.toString();
 }
@@ -1336,7 +1372,7 @@ function applyHash() {
   put("prof", pick("p", names));
   put("from", num("from", 1, 299)); put("to", num("to", 2, 300));
   put("sell", pick("sell", ["ah", "vendor", "none"]));
-  const pat = pick("pat", ["buyable", "vendor", "trainer", "all"]);
+  const pat = pick("pat", ["buyable", "quest", "vendor", "trainer", "all"]);
   if (pat) { store.set("lv:patternsV2", true); put("patterns", pat); }
   put("faction", pick("f", ["alliance", "horde"]), "faction");
   put("level", num("lvl", 1, 60)); put("time", num("t", 0, 1e6, false));
@@ -1345,6 +1381,8 @@ function applyHash() {
   const ot = num("ot", 0, 5); if (ot != null) { put("otOn", ot > 0); if (ot > 0) put("otPts", ot); }
   put("ffrom", num("ff", 1, 299)); put("fto", num("ft", 2, 300));
   const pole = num("pole", 0, 35); put("pole", POLES.includes(pole) ? pole : null);
+  // a link without sp keeps the reader's own specialization
+  if (has("sp")) { const sp = num("sp", 0, 1e7) || 0; state.spec = { ...state.spec, [state.prof]: REC.specs?.[sp]?.prof === state.prof ? sp : 0 }; store.set("lv:spec", state.spec); }
   put("castSec", num("cast", 5, 40)); put("hourValue", num("hv", 0, 1e6, false)); put("cookCatch", bool("cook"));
   if (state.from >= state.to) { if (has("to") && !has("from")) state.from = Math.max(1, state.to - 1); else state.to = Math.min(300, state.from + 1); store.set("lv:from", state.from); store.set("lv:to", state.to); }
   const known = new Set(); // only exclusions that name a recipe of this profession (or the Mining helper)

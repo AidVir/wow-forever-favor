@@ -78,6 +78,8 @@ for smelting. Enchant trainer skills with no data are estimated and flagged `est
 - `data/writs.js`: WRITS (150), WRIT_REP, ENVELOPES, WRIT_ITEM_IDS.
 - `data/crate-ids.json`: crate name -> item id (resolved from the API).
 - `data/trainer.json`: trainer prices and Forever learn skills from Wowhead, refreshed by hand after a patch.
+- `data/specs.json`: which recipes need a specialization (Armorsmith, Gnomish Engineer, Tribal LW …), from Wowhead
+  Forever, by hand; `client-extras.mjs` writes it into `recipes.json` (`recipe.spec`, `specs`).
 - `data/houses.json`: faction -> auction house id per region / ruleset.
 
 ## After a game patch

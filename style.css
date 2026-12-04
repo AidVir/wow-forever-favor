@@ -324,6 +324,8 @@ td.c-total b { font-weight: 600; }
   border-radius: 5px; padding: 0 6px; white-space: nowrap; vertical-align: 1px;
 }
 .tag.pat { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+.meta.gate-note { color: var(--bad); font-weight: 600; }
+.tag.gate { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); font-weight: 800; letter-spacing: .02em; }
 .tag.new { color: var(--epic); border-color: color-mix(in srgb, var(--epic) 35%, transparent); }
 .side { font-size: 11.5px; font-weight: 700; }
 .side.alliance { color: var(--alliance); } .side.horde { color: var(--horde); }

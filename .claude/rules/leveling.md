@@ -103,9 +103,17 @@ paths:
   the step's recipe (same as ✕).
 - **Pattern sources:** `recipe.src` = `{k:"vendor", npc, cost, faction}` | `{k:"quest", quest}` |
   `{k:"drop", from}` | `{k:"new"}` (Forever-only, not in Classic data), from wow-classic-items.
-  "Recipes I can use" (listed first = default): `buyable` (AH / vendor / quest), `vendor`, `trainer`,
+  "Recipes I can use" (listed first = default): `buyable` (AH / vendor; a quest-reward pattern only when listed on
+  the AH), `quest` (`buyable` + quest patterns free, `questOk()`), `vendor` (vendor patterns only), `trainer`,
   `all` (every pattern owned, unknown ones free; an old saved `all` is moved to `buyable` once via
-  `lv:patternsV2` / `mm:patternsV2`); `vendor` = vendor + quest patterns, no drops. `scripts/client-extras.mjs` writes `tools`
+  `lv:patternsV2` / `mm:patternsV2`). The user asked (2026-12-04) that quest patterns stay out of the default.
+- **Specializations:** `recipe.spec` = specialization spell id (Armorsmith 9788, Weaponsmith 9787, Master Axe/Hammer/
+  Swordsmith 17041/17040/17039 with `parent` 9787, Dragonscale/Elemental/Tribal LW 10656/10658/10660, Gnomish/Goblin
+  Engineer 20219/20222), names in `recipes.json` `specs`; from the hand file `data/specs.json` (Wowhead Forever listview
+  field `specialization`), applied by `applySpecs()` in `client-extras.mjs`. "Specialization" select `#spec` (shown only
+  for those professions), `state.spec` = {prof: id} saved as `lv:spec`, link key `sp`. `allowed()` drops spec recipes
+  unless `specOk()` (default none). Steps with a spec recipe or a free quest pattern get a red `.tag.gate` (`gateText()`:
+  "⚠ ARMORSMITH ONLY" / "⚠ QUEST"). Money making doesn't use `spec` yet. `scripts/client-extras.mjs` writes `tools`
   and `src` without Blizzard credentials (`node scripts/client-extras.mjs`); `build-recipes.mjs` runs it too.
 - **Learn skill:** trainer recipes use Classic's learn skill shifted by how far Forever moved the
   yellow threshold (`scripts/learn-levels.mjs`, also used by `build-recipes.mjs`). Run

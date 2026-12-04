@@ -11,6 +11,8 @@
 //
 //  - Trainer costs: data/trainer.json (Wowhead Forever trainer data) gives each trainer recipe's cost and
 //    the skill Forever's trainers teach it at, plus the fee for each rank (Apprentice..Artisan).
+//  - Specializations: data/specs.json (Wowhead Forever) says which recipes need Armorsmith, Gnomish Engineer,
+//    Tribal Leatherworking etc.: recipe.spec = the specialization's spell id, rec.specs = their names.
 //
 //   node scripts/client-extras.mjs      patches data/recipes.json in place
 
@@ -152,7 +154,20 @@ export function addExtras(rec, { sla, totems, cats, sparse, skills = [], wci }) 
   const trained = applyTrainer(rec, sla);
   applyVendorRecipes(rec);
   const hotfixed = applyHotfixes(rec);
-  return { withTools, withSource, trained, hotfixed };
+  const specs = applySpecs(rec, sla);
+  return { withTools, withSource, trained, hotfixed, specs };
+}
+
+// recipe.spec = the specialization spell a recipe needs (data/specs.json), and rec.specs = their names.
+export function applySpecs(rec, sla, specs = JSON.parse(readFileSync(new URL("../data/specs.json", import.meta.url), "utf8"))) {
+  const specOf = new Map(sla.map(r => [Number(r.ID), specs.recipes[r.Spell]]));
+  rec.specs = specs.specs;
+  let n = 0;
+  for (const p of rec.professions) for (const r of p.recipes) {
+    const sp = specOf.get(r.id);
+    if (sp) { r.spec = sp; n++; } else delete r.spec;
+  }
+  return n;
 }
 
 // Training cost + Forever learn skill per trainer recipe, and rank fees per profession.

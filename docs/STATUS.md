@@ -9,7 +9,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 ## Done
 
 - **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, the Working Overtime Legacy perk, training
-  ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. All 10 changes
+  ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. Quest-reward patterns and specialization recipes (Armorsmith, Gnomish Engineer, Tribal LW …) are out of the default; opt in under More options, and such steps get a red ⚠ QUEST / ⚠ ARMORSMITH ONLY tag. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
 - **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text.
@@ -39,6 +39,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 - AH resale is an estimate: cancelled listings count like bought ones, and the leveling page doesn't model
   deposits or undercutting (Fast AH sales assumes a 3% undercut).
 - Trainer prices and Forever learn skills come from Wowhead (`data/trainer.json`); refresh by hand after a patch.
+- Specialization recipes come from Wowhead (`data/specs.json`); refresh by hand after a patch. The money-making page does not filter them yet.
 - Some vendor prices come from Classic data.
 - `update-client.mjs` adds no new recipes. That needs `build-recipes.mjs` with Battle.net credentials.
 
