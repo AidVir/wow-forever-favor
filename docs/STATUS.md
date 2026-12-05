@@ -12,7 +12,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
   ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. Quest-reward patterns and specialization recipes (Armorsmith, Gnomish Engineer, Tribal LW …) are out of the default; opt in under More options, and such steps get a red ⚠ QUEST / ⚠ ARMORSMITH ONLY tag. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
-- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text.
+- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text. Optional "Hearthstone set to": the route may hearth once where it saves the most time.
 - **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
 - **Deploy:** `.nojekyll`; `scripts/stamp.mjs` puts content hashes on scripts, CSS and static JSON (live ~1 min after a push, Ctrl+F5).
 - **Price bot:** hourly snapshots, listings off the AH, 7-day trends, for the EU PvP houses.
@@ -27,7 +27,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 | New reagent counts for Skywall Souffle, Pincer Bites, SAF-T Tabs, SAF-T Copper Bomb | 1 each; Blizzard gave no number |
 | Auctionator import string in the Forever client | Format taken from Auctionator's source |
 | Writ turn-ins | 140 of 150 known (94 from foreverchanges.pro, 46 from one addon), none checked in game |
-| Writ route times | Estimates; terrain, mobs and PvP ignored |
+| Writ route times | Estimates; terrain, mobs and PvP ignored; the inn is taken to be at the flight master |
 | Daily reset | 04:00 UTC assumed |
 | Bay of Storms | Base skill 330, no get-aways from 425. The user lost fish at 300 + 133, which the model says can't happen |
 | Ravaged Fishing Pole | +15 in the data; the user saw no boost |

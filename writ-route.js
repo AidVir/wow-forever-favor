@@ -10,6 +10,8 @@ export const FLY_SPEED = 32;       // yards per second on a flight path
 export const DETOUR = 1.3, DETOUR_BORDER = 1.5; // real path ÷ straight line, inside a zone / into the next zone
 export const FLY_STOP = 30;        // seconds at a flight master before each flight
 export const HANDIN = 20;          // seconds per writ: use it, find the NPC, hand in
+export const HEARTH = 10;         // seconds to cast the hearthstone; its 1 hour cooldown allows one use per route
+export const HEARTH_MIN = 180;    // seconds the hearthstone must save on the way; below that it is kept for going home
 export const RESET_UTC = 4;        // ASSUMED daily reset hour (EU retail); Forever's isn't documented
 
 // Where a route can start: a flight master by name
@@ -18,6 +20,16 @@ export const STARTS = { horde: ["Orgrimmar", "Undercity", "Thunder Bluff", "Cros
 
 const ground = level => RUN_SPEED * (MOUNT.find(([l]) => level >= l)?.[1] || 1);
 const yards = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+
+// Travel time of an NPC order from start, using the hearthstone (to point `hearth`, -1 = not used) on the one
+// leg where it saves most. at = index in order of the NPC reached through the hearthstone, or -1.
+export function tour(net, start, hearth, order) {
+  const legs = order.map((n, i) => net.time(i ? order[i - 1] : start, n));
+  let at = -1, save = 0;
+  if (hearth >= 0) order.forEach((n, i) => { const s = legs[i] - HEARTH - net.time(hearth, n); if (s > save && s >= HEARTH_MIN) { save = s; at = i; } });
+  if (at >= 0) legs[at] = HEARTH + net.time(hearth, order[at]);
+  return { t: legs.reduce((x, y) => x + y, 0), at, save };
+}
 
 // Travel network for one faction and riding speed: points (NPCs, flight masters, docks) and timed edges.
 export function network(T, faction, level) {
@@ -77,8 +89,8 @@ function dijkstra(src, next) {
 
 // cands: [{ id, npc, rep, cost, zone }]. Picks writs reaching `goal` reputation with the lowest
 // cost + travel time × perSec (copper per second), and the order of the NPCs. The route ends at the last NPC.
-export function planRoute(net, cands, { start, goal, perSec }) {
-  const travel = order => order.reduce((t, n, i) => t + net.time(i ? order[i - 1] : start, n), 0);
+export function planRoute(net, cands, { start, goal, perSec, hearth = -1 }) {
+  const travel = order => tour(net, start, hearth, order).t;
   cands = cands.filter(c => isFinite(net.time(start, c.npc)));
   const zones = [...Map.groupBy(cands, c => c.zone).values()].map(l => l.sort((a, b) => a.cost / a.rep - b.cost / b.rep));
   const insert = (order, npc) => { // cheapest place for one more NPC
@@ -139,7 +151,7 @@ export function planRoute(net, cands, { start, goal, perSec }) {
   }
   if (!best) return null;
   best.order = polish(best.order);
-  return { ...describe(net, best, start, perSec), next: rep(best) >= goal ? extra(best) : null };
+  return { ...describe(net, best, start, hearth), next: rep(best) >= goal ? extra(best) : null };
 
   // the cheapest way to go on past the goal, to show what one more stop would cost
   function extra(r) {
@@ -152,13 +164,14 @@ export function planRoute(net, cands, { start, goal, perSec }) {
 
 // Turns a set of writs + NPC order into stops (neighbouring NPCs in one zone are one stop) with legs, totals and
 // what each stop adds compared to the same route without it.
-export function describe(net, { set, order }, start) {
-  const time = o => o.reduce((t, n, i) => t + net.time(i ? o[i - 1] : start, n), 0);
+export function describe(net, { set, order }, start, hearth = -1) {
+  const time = o => tour(net, start, hearth, o).t, { at, save } = tour(net, start, hearth, order);
   const stops = [];
   order.forEach((n, i) => {
     const zone = net.pts[n].zone, prev = i ? order[i - 1] : start;
     if (stops.at(-1)?.zone !== zone) stops.push({ zone, npcs: [] });
-    stops.at(-1).npcs.push({ npc: n, p: net.pts[n], legs: net.legs(prev, n), secs: net.time(prev, n), writs: set.filter(c => c.npc === n) });
+    const [legs, secs] = i === at ? [[{ to: net.pts[hearth], secs: HEARTH, how: "hearth" }, ...net.legs(hearth, n)], HEARTH + net.time(hearth, n)] : [net.legs(prev, n), net.time(prev, n)];
+    stops.at(-1).npcs.push({ npc: n, p: net.pts[n], legs, secs, writs: set.filter(c => c.npc === n) });
   });
   const all = time(order);
   for (const s of stops) {
@@ -167,7 +180,7 @@ export function describe(net, { set, order }, start) {
     s.secs = s.npcs.reduce((a, n) => a + n.secs, 0) + HANDIN * w.length;
     s.adds = all - time(order.filter(n => !mine.has(n))) + HANDIN * w.length;
   }
-  return { set, order, stops, travel: all, secs: all + HANDIN * set.length, rep: set.reduce((a, c) => a + c.rep, 0), cost: set.reduce((a, c) => a + c.cost, 0) };
+  return { set, order, stops, hearthAt: at, hearthSave: save, travel: all, secs: all + HANDIN * set.length, rep: set.reduce((a, c) => a + c.rep, 0), cost: set.reduce((a, c) => a + c.cost, 0) };
 }
 
 // Prices writs in order on one shrinking order book, so two writs can't use the same cheap listing.
@@ -191,7 +204,7 @@ function costContext(REC, book, profs) {
 
 // --- page --------------------------------------------------------------------------------------
 const S = {
-  goal: store.get("wr:goal", 1000), start: store.get("wr:start", {}), level: store.get("lv:level", 60),
+  goal: store.get("wr:goal", 1000), start: store.get("wr:start", {}), hearth: store.get("wr:hearth", {}), level: store.get("lv:level", 60),
   hour: store.get("lv:hourValue", 10), skip: new Set(store.get("wr:skip", [])),
 };
 let T, LAST, NETS = new Map();
@@ -199,6 +212,9 @@ const dayKey = () => Math.floor((Date.now() - RESET_UTC * 36e5) / 864e5);
 const mins = s => { const m = Math.round(s / 60); return m < 1 ? "&lt;1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const about = s => mins(s).replace(/^(?!&)/, "~"); // "~5 min" or "under 1 min" sign
 const startName = f => STARTS[f].includes(S.start[f]) ? S.start[f] : STARTS[f][0];
+// hearthstone: any town of the faction with a flight master; the inn is taken to be at the flight master
+const towns = f => [...new Set(Object.values(T.taxi).filter(t => t.f.includes(f[0]) && t.n !== "Feathermoon").map(t => t.n))].sort();
+const hearthName = f => towns(f).includes(S.hearth[f]) ? S.hearth[f] : "";
 // A route with ticks is kept as it was until the reset, so new prices don't reshuffle it half way.
 const runKey = f => "wr:run:" + f;
 const savedRun = f => { const r = store.get(runKey(f), null); return r?.day === dayKey() ? r : null; };
@@ -216,6 +232,7 @@ export function setupRoute(turnins, redraw) {
   const g = $("#rtGoal"); g.value = S.goal; if (!g.value) g.value = S.goal = 1000;
   g.onchange = () => { S.goal = +g.value; store.set("wr:goal", S.goal); redraw(); };
   $("#rtStart").onchange = e => { S.start[LAST.faction] = e.target.value; store.set("wr:start", S.start); redraw(); };
+  $("#rtHearth").onchange = e => { S.hearth[LAST.faction] = e.target.value; store.set("wr:hearth", S.hearth); redraw(); };
   $("#route").onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.copy) { copyShop(b.dataset.copy); return; }
@@ -242,6 +259,9 @@ export function drawRoute(ctx) {
   const other = faction === "horde" ? "Alliance" : "Horde";
   $("#rtStart").innerHTML = STARTS[faction].map(s => `<option${s === startName(faction) ? " selected" : ""}>${esc(s)}</option>`).join("");
   const key = faction + ground(S.level), net = NETS.get(key) || NETS.set(key, network(T, faction, S.level)).get(key);
+  const hb = hearthName(faction);
+  $("#rtHearth").innerHTML = `<option value="">Not used</option>` + towns(faction).map(s => `<option${s === hb ? " selected" : ""}>${esc(s)}</option>`).join("");
+  const hearth = hb ? net.start(hb) : -1;
   const start = net.start(startName(faction)), perSec = S.hour * 10000 / 3600;
   const run = savedRun(faction), done = new Set(run?.done || []);
   const cand = (w, p) => ({ id: w.id, w, npc: T.writs[w.id][0], zone: turnIn(w.id).zone, rep: w.rep, cost: p.cost, p });
@@ -252,7 +272,7 @@ export function drawRoute(ctx) {
   if (locked) {
     const ps = priceSet(run.ids, ctx);
     const set = run.ids.map(id => cand(WRITS.find(w => w.id === id), ps.get(id) || { cost: 0, plan: [], gone: true }));
-    route = describe(net, { set, order: run.order }, start);
+    route = describe(net, { set, order: run.order }, start, hearth);
   } else {
     const bad = new Set();
     for (let tries = 0; tries < 5; tries++) {
@@ -262,13 +282,13 @@ export function drawRoute(ctx) {
         const p = single(w.id, ctx);
         if (p) cands.push(cand(w, p));
       }
-      route = planRoute(net, cands, { start, goal: S.goal, perSec });
+      route = planRoute(net, cands, { start, goal: S.goal, perSec, hearth });
       if (!route) break;
       // price the whole set together; a writ the AH can't fill any more is left out and the route planned again
       const ps = priceSet(route.set.map(c => c.id), ctx), gone = route.set.filter(c => !ps.get(c.id));
       if (gone.length) { gone.forEach(c => bad.add(c.id)); route = null; continue; }
       const next = route.next;
-      route = { ...describe(net, { set: route.set.map(c => ({ ...c, p: ps.get(c.id), cost: ps.get(c.id).cost })), order: route.order }, start), next };
+      route = { ...describe(net, { set: route.set.map(c => ({ ...c, p: ps.get(c.id), cost: ps.get(c.id).cost })), order: route.order }, start, hearth), next };
       break;
     }
   }
@@ -282,7 +302,7 @@ export function drawRoute(ctx) {
   const short = !locked && route.rep < S.goal ? `<p class="warn">Only ${route.rep} reputation can be reached today with these settings.</p>` : "";
   const own1 = own === "have" ? `<p class="hint">This assumes you hold every writ below. Press ✕ on the ones you don't have, or set Writs to "Buy them on the AH" at the top.</p>` : "";
   const how = { ground: S.level >= 40 ? "ride" : "run", fly: "fly", boat: "boat", zeppelin: "zeppelin" };
-  const leg = l => `${how[l.how]} to ${esc(l.to.n)}${l.to.npc ? "" : l.how === "ground" ? l.to.taxi ? " flight master" : ` ${l.to.dock} dock` : ""} <span class="muted">${mins(l.secs)}</span>`;
+  const leg = l => l.how === "hearth" ? `<b>hearthstone</b> to ${esc(l.to.n)} <span class="muted">${mins(l.secs)}</span>` : `${how[l.how]} to ${esc(l.to.n)}${l.to.npc ? "" : l.how === "ground" ? l.to.taxi ? " flight master" : ` ${l.to.dock} dock` : ""} <span class="muted">${mins(l.secs)}</span>`;
   const writRow = c => `<li class="rt-writ${done.has(c.id) ? " done" : ""}">
       <label><input type="checkbox" data-done="${c.id}"${done.has(c.id) ? " checked" : ""} aria-label="${esc(name(c.w.item))} writ done today"></label>
       <div><b>${c.w.qty > 1 ? c.w.qty + " × " : ""}${wh(c.w.item, name(c.w.item))}</b>
@@ -335,6 +355,7 @@ export function drawRoute(ctx) {
     <details class="more" data-route-shop${shopOpen ? " open" : ""}><summary>Shopping list <small>before you leave ${esc(startName(faction))}</small></summary><div class="rt-shop">${shop || `<p class="hint">Nothing left to get.</p>`}</div>${exportBox}</details>
     <ol class="rt-stops">${route.stops.map(stop).join("")}</ol>
     ${next}
+    ${hb ? `<p class="hint">${route.hearthAt >= 0 ? `The hearthstone at stop ${route.stops.findIndex(s => s.npcs.some(n => n.npc === route.order[route.hearthAt])) + 1} saves ${isFinite(route.hearthSave) ? about(route.hearthSave) : "the only way there"}. It is then on cooldown for an hour, so you can't hearth home from ${esc(route.stops.at(-1).zone)}.` : `The hearthstone doesn't save 3 minutes anywhere on the way: keep it to go back to ${esc(hb)} at the end.`}</p>` : ""}
     <p class="hint">${locked ? `Route kept from your first tick today. <button class="linkbtn" id="rtNew">Plan another without the done ones</button>` : ""}${doneNote}${skipNote}</p>
     <p class="hint">Left out: ${unknown} writ${unknown === 1 ? "" : "s"} whose turn-in nobody has published yet${lowLevel ? `, ${lowLevel} in zones above level ${S.level}` : ""}. Ticks clear at ${String(RESET_UTC).padStart(2, "0")}:00 UTC, which is an assumption.</p>`;
   $("[data-route-shop]").ontoggle = e => { shopOpen = e.target.open; };

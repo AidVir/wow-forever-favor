@@ -20,13 +20,17 @@ paths:
 
 **Travel (`network()`):** Dijkstra over NPCs, flight masters and docks. Walking only inside a zone or across a listed
 border; ×1.3 / ×1.5 detour; 7 yd/s, ×1.6 from level 40; flights 32 yd/s + 30 s; ships half a cycle of waiting + the
-ride. All flight paths are assumed known. Portals, the Deeprun Tram and hearthstones are not used.
+ride. All flight paths are assumed known. Portals and the Deeprun Tram are not used.
+
+**Hearthstone (`tour()`):** "Hearthstone set to" (`wr:hearth`, per faction, any town with a flight master but Feathermoon; the inn is taken
+to be at the flight master). `tour()` uses it once per route, on the leg where `HEARTH` (10 s) + travel from there saves most,
+and only if that is ≥ `HEARTH_MIN` (3 min; else it is kept for home; 1 h cooldown). `planRoute()` and `describe()` both time orders with `tour()`; `describe()` adds a `hearth` leg and `hearthAt`.
 
 **Choice (`planRoute()`):** lowest item cost + writ cost + time × "An hour is worth", reaching the reputation goal.
 Greedy bundles per zone from several starts, then trim, reorder, and drop-and-refill per zone. A heuristic, not a
 proven optimum. `priceSet()` prices the chosen writs on one shrinking order book. The route ends at the last NPC.
 
-**Saved:** `wr:goal`, `wr:start`, `wr:skip`, `wr:run:<faction>` (today's ticks; the first tick freezes the route), and
+**Saved:** `wr:goal`, `wr:start`, `wr:hearth`, `wr:skip`, `wr:run:<faction>` (today's ticks; the first tick freezes the route), and
 `lv:level` / `lv:hourValue` shared with leveling. The reset at 04:00 UTC (`RESET_UTC`) is an assumption.
 
 **Shopping list export:** "Copy for Auctionator" (`aucList()` in `common.js`, the format leveling uses; AH items only,
