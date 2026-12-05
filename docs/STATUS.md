@@ -41,6 +41,7 @@ Last updated: 2026-12-05. Client data: build 1.60.1.71139 plus hotfixes up to De
 - Trainer prices and Forever learn skills come from Wowhead (`data/trainer.json`); refresh by hand after a patch.
 - Specialization recipes come from Wowhead (`data/specs.json`); refresh by hand after a patch. The money-making page tags them in red but doesn't filter them.
 - Some vendor prices come from Classic data.
+- Favor goal planner: the craft ticks assume max skill (no skill input), "I already have them" assumes as many empty crates of any type as the plan needs, and Engineering parts are priced from ore (the list says to smelt first).
 - `update-client.mjs` adds no new recipes. That needs `build-recipes.mjs` with Battle.net credentials.
 
 ## Suggested next
