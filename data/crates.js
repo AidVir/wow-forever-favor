@@ -131,3 +131,7 @@ export const RECIPES = {
 };
 
 export const ITEM_ID = ID;
+
+// Reagents a trade-supply vendor sells, in copper each: the vendor buy price ("v") in data/recipes.json
+// (Classic item data, see scripts/build-recipes.mjs). Copy again if that file changes them.
+export const VENDOR = { 2880: 96, 4289: 48, 3857: 481 }; // Weak Flux, Salt, Coal

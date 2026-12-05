@@ -3,7 +3,7 @@
 Update this at the end of every chat that changes something. Keep it short: history is in git, reasons are in
 [DECISIONS.md](DECISIONS.md), and ideas with scores are in [IDEAS.md](IDEAS.md).
 
-Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to December 1
+Last updated: 2026-12-05. Client data: build 1.60.1.71139 plus hotfixes up to December 1
 (`data/fishing.json` zone names still come from 1.60.1.70862).
 
 ## Done
@@ -11,7 +11,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 - **Leveling:** 1–300 routes for 8 professions, Fishing, and Fishing + Cooking. Four route modes (incl. "Least gold"), a "Gold to start" figure, the Working Overtime Legacy perk, training
   ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. Quest-reward patterns and specialization recipes (Armorsmith, Gnomish Engineer, Tribal LW …) are out of the default; opt in under More options, and such steps get a red ⚠ QUEST / ⚠ ARMORSMITH ONLY tag. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
-- **Merchant's Favor:** 30 crates ranked by gold per Favor, goal planner.
+- **Merchant's Favor:** 30 crates ranked by gold per Favor. Goal planner: which crates to fill for a Favor target on a shrinking order book (says how far the AH gets when it runs out, and why), Salt / Weak Flux / Coal at vendor price, merged shopping list (AH with pay-up-to, vendor, crafts) that copies as an Auctionator import string or text.
 - **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text. Optional "Hearthstone set to": the route may hearth once where it saves the most time.
 - **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
 - **Deploy:** `.nojekyll`; `scripts/stamp.mjs` puts content hashes on scripts, CSS and static JSON (live ~1 min after a push, Ctrl+F5).
@@ -47,7 +47,7 @@ Last updated: 2026-12-04. Client data: build 1.60.1.71139 plus hotfixes up to De
 
 Small, and useful without new infrastructure. Scores and details are in IDEAS.md.
 
-1. Share links and shopping-list export on the Favor, Writs and Money pages (leveling has them).
+1. Share links on the Favor, Writs and Money pages, and shopping-list export on Money (leveling, writs and Favor have it).
 2. Legacy perks in the leveling planner: Bartering, Master Chef (Working Overtime is done; check the values in game).
 3. Reward goal planner: Favor + reputation + days. It builds on the writs daily route.
 4. Below-vendor-price finder: AH listings cheaper than what a vendor pays.

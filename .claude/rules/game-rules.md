@@ -17,6 +17,12 @@ paths:
   20/40 are estimates. Performance Bonus gives a 5/10/15% chance of double Favor. Item ids are
   248682–248713. Bundle quantities match the client ("Stock Crate" spells), except Wool Cloth in Journeyman Textiles:
   the label says 20, the fill spell's reagents say 40 (we use 40). Crates and writs also drop in dungeons (hotfix 2026-11-09).
+  Turn-ins: Alliance Marcy Baker (Three Corners, Redridge), Horde Dokimi (west of the Crossroads, Barrens).
+- **Favor goal planner (`app.js` `planGoal`):** greedy lowest gold per Favor, each crate priced on what the
+  previous ones left in the order book (only crates that use a bought item are re-priced); within 40 Favor of the goal
+  it picks the crate that finishes it cheapest. Capped at 3,000 crates. Reagents a vendor sells (`VENDOR` in
+  `data/crates.js`, copied from `recipes.json` "v") count at vendor price when cheaper. The shopping list and export come
+  from the same plan.
 - **Craftsman's Writs:**
   - Reputation by rank: Journeyman 75, Expert 125, Artisan 200.
   - Writs are tradeable, give no Favor, and each one can be completed once per day.

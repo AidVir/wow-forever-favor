@@ -531,6 +531,7 @@ table.steps tr.train .meta { display: block; margin-top: 2px; }
   .tabs a { padding: 0 8px; font-size: 13px; }
   .tabs a::after { left: 8px; right: 8px; }
   .foot { grid-template-columns: 1fr; }
+  table.plan th, table.plan td { padding-left: 6px; padding-right: 6px; font-size: 13px; }
   .facts { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

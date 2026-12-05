@@ -1,11 +1,5 @@
-import { CRATES, ITEMS, RECIPES, ITEM_ID } from "./data/crates.js";
-import "./common.js"; // remembers the "More options" drawer
-
-const $ = s => document.querySelector(s);
-const store = {
-  get(k, d) { try { const v = localStorage.getItem("wff:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("wff:" + k, JSON.stringify(v)); } catch {} },
-};
+import { CRATES, ITEMS, RECIPES, ITEM_ID, VENDOR } from "./data/crates.js";
+import { $, store, esc, gold, makeBook, buyCost, listed, ago, aucList, copyToClipboard } from "./common.js"; // common.js also remembers the "More options" drawer
 
 const state = {
   faction: store.get("faction", "horde"),
@@ -19,55 +13,31 @@ const state = {
   open: new Set(),
 };
 let DATA = null, LIVE = {};
+const short = c => c.name.replace("Waylaid Crate: ", "");
+const goldText = c => gold(c).replace(/<[^>]+>/g, "");
+// where each faction turns sealed crates in (see "How Waylaid Crates work" on the page)
+const TURN_IN = { alliance: "Marcy Baker, Three Corners (Redridge)", horde: "Dokimi, west of the Crossroads (The Barrens)" };
 
-// ---------- money
-function gold(c, { short = false } = {}) {
-  if (c == null || !isFinite(c)) return "—";
-  c = Math.round(c);
-  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cp = c % 100;
-  const parts = [];
-  if (g) parts.push(`<span class="g">${g.toLocaleString("en-GB")}<i>g</i></span>`);
-  if (s || (g && !short)) parts.push(`<span class="s">${s}<i>s</i></span>`);
-  if (!g && (cp || !s)) parts.push(`<span class="c">${cp}<i>c</i></span>`);
-  if (short && g >= 100) return parts[0];
-  return parts.join(" ");
+// ---------- pricing against a (mutable) order book
+// Cheapest way to get qty of one reagent: the whole quantity from the AH, or a trade-supply vendor.
+function source(book, id, qty) {
+  const ah = buyCost(book, id, qty), v = VENDOR[id] != null ? VENDOR[id] * qty : null;
+  if (v != null && (ah == null || v <= ah)) return { cost: v, kind: "vendor" };
+  return ah == null ? null : { cost: ah, kind: "ah" };
 }
-
-// ---------- pricing against a (mutable) copy of listings
-function listingsFor(book, id) { return book[id] || []; }
-// cost to buy qty units from cheapest listings; returns null if not enough listed
-function buyCost(book, id, qty) {
-  let left = qty, cost = 0;
-  for (const [u, q] of listingsFor(book, id)) {
-    const take = Math.min(left, q);
-    cost += take * u; left -= take;
-    if (left <= 0) return cost;
-  }
-  return null;
-}
-function consume(book, id, qty) {
-  const l = book[id]; let left = qty;
-  while (left > 0 && l && l.length) {
-    const take = Math.min(left, l[0][1]);
-    l[0][1] -= take; left -= take;
-    if (l[0][1] <= 0) l.shift();
-  }
-}
-function unitsListed(book, id) { return listingsFor(book, id).reduce((a, [, q]) => a + q, 0); }
-
-// Cheapest way to obtain `qty` of item `name`: buy outright, or craft from raw mats if the profession is enabled.
+// Cheapest way to obtain `qty` of item `name`: buy it, or craft it from raw mats if the profession is ticked.
+// mats: [[kind "ah" | "vendor", itemId, qty]]
 function acquire(book, name, qty) {
   const id = ITEM_ID[name];
-  const buy = buyCost(book, id, qty);
-  let best = buy == null ? null : { cost: buy, how: "buy", mats: [[id, qty]] };
+  const s = source(book, id, qty);
+  let best = s && { cost: s.cost, how: "buy", mats: [[s.kind, id, qty]] };
   const r = RECIPES[name];
   if (r && state.profs.has(r.prof)) {
     let cost = 0; const mats = [];
     for (const [m, per] of r.mats) {
-      const need = Math.ceil(per * qty - 1e-9);
-      const c = buyCost(book, ITEM_ID[m], need);
-      if (c == null) { cost = null; break; }
-      cost += c; mats.push([ITEM_ID[m], need]);
+      const need = Math.ceil(per * qty - 1e-9), ms = source(book, ITEM_ID[m], need);
+      if (!ms) { cost = null; break; }
+      cost += ms.cost; mats.push([ms.kind, ITEM_ID[m], need]);
     }
     if (cost != null && (!best || cost < best.cost)) best = { cost, how: "craft", prof: r.prof, mats };
   }
@@ -82,7 +52,7 @@ function evalCrate(book, c) {
   const bundles = c.bundles.map(bd => {
     const name = ITEMS[bd.id];
     const a = acquire(book, name, bd.qty);
-    return { ...bd, name, listed: unitsListed(book, bd.id), acq: a, cost: a?.cost ?? null };
+    return { ...bd, name, listed: listed(book, bd.id), acq: a, cost: a?.cost ?? null };
   }).sort((x, y) => (x.cost ?? Infinity) - (y.cost ?? Infinity));
   const best = bundles[0]?.cost != null ? bundles[0] : null;
   const total = best && crateCost != null ? best.cost + crateCost : null;
@@ -91,16 +61,7 @@ function evalCrate(book, c) {
 }
 
 // ---------- render
-function bookFor(faction) {
-  const book = {};
-  const srcs = [DATA.factions[faction]?.items || {}];
-  if (state.neutral && DATA.factions.neutral) srcs.push(DATA.factions.neutral.items);
-  for (const src of srcs)
-    for (const [id, l] of Object.entries(src)) (book[id] ||= []).push(...l.map(x => x.slice()));
-  for (const l of Object.values(book)) l.sort((a, b) => a[0] - b[0]);
-  return book;
-}
-
+const bookFor = faction => makeBook(DATA, faction, state.neutral);
 function available(c) { return c.level <= state.level; }
 
 function render() {
@@ -128,19 +89,19 @@ function favorCell(r) {
   const exp = state.bonus ? `<small>${r.fav.toFixed(1)} avg</small>` : "";
   return `${r.c.favor}${est}${exp}`;
 }
+const craftTag = `<span class="craft" title="Cheaper to craft from raw materials">craft</span>`;
 function bundleLabel(bd) {
   if (!bd) return `<span class="muted">Not enough listed</span>`;
-  const craft = bd.acq?.how === "craft" ? ` <span class="craft" title="Cheaper to craft from raw materials">craft</span>` : "";
-  return `${bd.qty} × ${bd.name}${craft}`;
+  return `${bd.qty} × ${bd.name}${bd.acq?.how === "craft" ? " " + craftTag : ""}`;
 }
+const fmtFav = f => f % 1 ? f.toFixed(1) : String(f);
 
 function rowHtml(r) {
   const key = r.c.name;
   const open = state.open.has(key);
   const crateTxt = state.crateMode === "own" ? `<span class="muted">owned</span>` : (r.crateCost == null ? `<span class="muted">none listed</span>` : gold(r.crateCost));
-  const short = r.c.name.replace("Waylaid Crate: ", "");
-  let html = `<tr class="row${open ? " open" : ""}" data-key="${key}" tabindex="0" aria-expanded="${open}">
-    <td class="c-name"><div class="crate"><span class="caret" aria-hidden="true">▸</span><div><b>${short}</b><div class="meta">${tierBadge(r.c)} · ${r.c.cat} · lvl ${r.c.level}</div></div></div></td>
+  let html = `<tr class="row${open ? " open" : ""}" data-key="${esc(key)}" tabindex="0" aria-expanded="${open}">
+    <td class="c-name"><div class="crate"><span class="caret" aria-hidden="true">▸</span><div><b>${esc(short(r.c))}</b><div class="meta">${tierBadge(r.c)} · ${r.c.cat} · lvl ${r.c.level}</div></div></div></td>
     <td class="num c-fav" data-label="Favor">${favorCell(r)}</td>
     <td class="c-fill">${bundleLabel(r.best)}</td>
     <td class="num c-total" data-label="Total"><b>${gold(r.total)}</b></td>
@@ -148,12 +109,12 @@ function rowHtml(r) {
   </tr>`;
   if (open) {
     html += `<tr class="detail"><td colspan="5">
-    <p class="breakdown"><span>Fill <b>${gold(r.best?.cost)}</b></span><span>+ crate <b>${crateTxt}</b></span><span>= <b>${gold(r.total)}</b> for ${r.fav % 1 ? r.fav.toFixed(1) : r.fav} Favor</span>${r.crateId ? `<span><a href="https://www.wowhead.com/forever/item=${r.crateId}" target="_blank" rel="noopener">Crate item</a> · ${unitsListed(LIVE, r.crateId)} listed</span>` : ""}</p>
+    <p class="breakdown"><span>Fill <b>${gold(r.best?.cost)}</b></span><span>+ crate <b>${crateTxt}</b></span><span>= <b>${gold(r.total)}</b> for ${fmtFav(r.fav)} Favor</span>${r.crateId ? `<span><a href="https://www.wowhead.com/forever/item=${r.crateId}" target="_blank" rel="noopener">Crate item</a> · ${listed(LIVE, r.crateId)} listed</span>` : ""}</p>
     <div class="bundles">${r.bundles.map(bd => {
       const id = bd.id;
-      const unit = listingsFor(LIVE, id)[0]?.[0];
+      const unit = (LIVE[id] || [])[0]?.[0];
       const craft = bd.acq?.how === "craft"
-        ? `<div class="via">Craft with ${bd.acq.prof}: ${bd.acq.mats.map(([m, q]) => `${q} × ${ITEMS[m]}`).join(", ")}</div>` : "";
+        ? `<div class="via">Craft with ${bd.acq.prof}: ${bd.acq.mats.map(([k, m, q]) => `${q} × ${ITEMS[m]}${k === "vendor" ? " (vendor)" : ""}`).join(", ")}</div>` : "";
       return `<div class="bd${bd === r.best ? " best" : ""}">
         <div class="bd-name">${bd.qty} × <a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${bd.name}</a></div>
         <div class="bd-cost">${gold(bd.cost)}</div>
@@ -181,17 +142,16 @@ function renderHero(sorted) {
   if (!sorted.length) { el.hidden = true; return; }
   el.hidden = false;
   const [b, ...rest] = sorted;
-  const short = b.c.name.replace("Waylaid Crate: ", "");
   el.innerHTML = `
     <div class="hero-main">
       <div class="eyebrow">Cheapest Favor right now</div>
       <div class="hero-val">${gold(b.perFavor)} <span>per Favor</span></div>
-      <div class="hero-what">${short} filled with <b>${b.best.qty} × ${b.best.name}</b>${b.best.acq.how === "craft" ? " (crafted)" : ""}
-        — ${gold(b.total)} for ${b.c.favor} Favor${state.crateMode === "buy" ? ", crate included" : ""}</div>
+      <div class="hero-what">${esc(short(b.c))} filled with <b>${b.best.qty} × ${b.best.name}</b>${b.best.acq.how === "craft" ? " (crafted)" : ""}
+        — ${gold(b.total)} for ${fmtFav(b.fav)} Favor${state.crateMode === "buy" ? ", crate included" : ""}</div>
     </div>
     <div class="hero-alt">
       <div class="eyebrow">Next cheapest</div>
-      ${rest.slice(0, 3).map(r => `<div class="alt"><span>${r.c.name.replace("Waylaid Crate: ", "")}<small>${r.best.qty} × ${r.best.name}</small></span><b>${gold(r.perFavor)}</b></div>`).join("")}
+      ${rest.slice(0, 3).map(r => `<div class="alt"><span>${esc(short(r.c))}<small>${r.best.qty} × ${r.best.name}</small></span><b>${gold(r.perFavor)}</b></div>`).join("")}
     </div>`;
 }
 
@@ -200,36 +160,140 @@ function renderCats() {
   $("#cats").innerHTML = cats.map(c => `<button class="chip${c === state.cat ? " on" : ""}" aria-pressed="${c === state.cat}" data-cat="${c}">${c}</button>`).join("");
 }
 
-// Greedy plan: repeatedly take the cheapest marginal crate given what has already been bought.
-function renderPlan() {
-  const goal = Math.max(0, Number(state.goal) || 0);
+// ---------- goal plan
+// Every item a crate's price depends on: re-price only those crates after buying something.
+function depsOf(c) {
+  const ids = new Set(c.bundles.map(bd => bd.id));
+  const cid = DATA.crateIds?.[c.name]; if (cid) ids.add(cid);
+  for (const bd of c.bundles) for (const [m] of RECIPES[ITEMS[bd.id]]?.mats || []) ids.add(ITEM_ID[m]);
+  return ids;
+}
+// Buy qty from the cheapest listings and remember what it took: units, gold, dearest unit, Blackwater units.
+function take(book, id, qty, line) {
+  const l = book[id] || []; let left = qty;
+  while (left > 0 && l.length) {
+    const [u, q, bw] = l[0], n = Math.min(left, q);
+    line.q += n; line.cost += n * u; line.top = Math.max(line.top, u); if (bw) line.bw += n;
+    l[0][1] -= n; left -= n;
+    if (l[0][1] <= 0) l.shift();
+  }
+}
+
+const MAX_CRATES = 3000;
+// Greedy: fill the crate with the lowest gold per Favor at the prices still left after the crates before it,
+// so buying out the cheap stock raises the price of the next crate. Near the goal it picks the crate that
+// finishes it for the least gold instead (5 Favor short: an Apprentice crate, not a dearer 40-Favor one).
+function planGoal(goal) {
   const book = bookFor(state.faction);
-  const plan = new Map(); let favor = 0, cost = 0, guard = 0;
-  while (favor < goal && guard++ < 2000) {
-    const opts = CRATES.filter(available).map(c => evalCrate(book, c)).filter(r => r.perFavor != null);
+  const crates = CRATES.filter(available), deps = new Map(crates.map(c => [c, depsOf(c)]));
+  const cur = new Map(crates.map(c => [c, evalCrate(book, c)]));
+  const plan = new Map(), shop = { ah: new Map(), vendor: new Map(), craft: new Map() };
+  let favor = 0, cost = 0, n = 0;
+  while (favor < goal - 1e-9 && n < MAX_CRATES) {
+    const opts = [...cur.values()].filter(r => r.perFavor != null);
     if (!opts.length) break;
-    opts.sort((a, b) => a.perFavor - b.perFavor);
-    const r = opts[0];
+    const left = goal - favor;
+    const finish = r => r.fav >= left ? r.total : r.total + (left - r.fav) * r.perFavor;
+    const r = opts.reduce((a, b) => (left <= 40 ? finish(b) < finish(a) : b.perFavor < a.perFavor) ? b : a);
     const key = r.c.name + "|" + r.best.name + "|" + r.best.acq.how;
     const p = plan.get(key) || { r, n: 0, cost: 0, favor: 0 };
     p.n++; p.cost += r.total; p.favor += r.fav; plan.set(key, p);
-    favor += r.fav; cost += r.total;
-    for (const [id, q] of r.best.acq.mats) consume(book, id, q);
-    if (r.crateId && state.crateMode === "buy") consume(book, r.crateId, 1);
+    favor += r.fav; cost += r.total; n++;
+    const touched = new Set();
+    const ahLine = id => { if (!shop.ah.has(id)) shop.ah.set(id, { q: 0, cost: 0, top: 0, bw: 0 }); return shop.ah.get(id); };
+    if (r.crateId && state.crateMode === "buy") { take(book, r.crateId, 1, ahLine(r.crateId)); touched.add(r.crateId); }
+    for (const [k, id, q] of r.best.acq.mats) {
+      if (k === "ah") { take(book, id, q, ahLine(id)); touched.add(id); }
+      else shop.vendor.set(id, (shop.vendor.get(id) || 0) + q);
+    }
+    if (r.best.acq.how === "craft") {
+      const c = shop.craft.get(r.best.id) || { q: 0, prof: r.best.acq.prof };
+      c.q += r.best.qty; shop.craft.set(r.best.id, c);
+    }
+    for (const c of crates) if ([...touched].some(id => deps.get(c).has(id))) cur.set(c, evalCrate(book, c));
   }
-  const lines = [...plan.values()];
-  const short = favor < goal;
-  $("#plan").innerHTML = !lines.length ? `<p class="muted">Nothing on the auction house can fill a crate right now.</p>` : `
-    <div class="plan-sum"><div><span class="eyebrow">Estimated cost</span><b>${gold(cost)}</b></div>
-    <div><span class="eyebrow">Crates</span><b>${lines.reduce((a, p) => a + p.n, 0)}</b></div>
+  // why it stopped short: no empty crates left, or nothing left to fill them with
+  const stuck = [...cur.values()];
+  const why = { noCrate: stuck.some(r => r.crateCost == null), noFill: stuck.some(r => !r.best) };
+  return { lines: [...plan.values()], shop, favor, cost, n, capped: n >= MAX_CRATES && favor < goal - 1e-9, why };
+}
+
+let EXPORT = { auc: "", txt: "" }, shopOpen = false, copyTimer = 0;
+function renderPlan() {
+  if (!DATA) return;
+  const goal = Math.max(0, Number(state.goal) || 0);
+  const { lines, shop, favor, cost, n, capped, why } = planGoal(goal);
+  EXPORT = { auc: "", txt: "" };
+  if (!goal) { $("#plan").innerHTML = `<p class="muted">Enter how much Merchant's Favor you need.</p>`; return; }
+  if (!CRATES.some(available)) { $("#plan").innerHTML = `<p class="warn">Waylaid Crates start at level ${Math.min(...CRATES.map(c => c.level))}.</p>`; return; }
+  if (!lines.length) {
+    $("#plan").innerHTML = `<p class="warn">Nothing on the auction house can fill a crate right now${why.noCrate && state.crateMode === "buy" ? ": no empty Waylaid Crates are listed. If you have your own, set Empty crates to \"I already have them\"" : ""}.</p>`;
+    return;
+  }
+  const shortBy = favor < goal - 1e-9;
+  const runOut = capped ? ""
+    : why.noCrate && state.crateMode === "buy" && !why.noFill ? `The auction house runs out of empty Waylaid Crates you can fill.`
+    : why.noCrate && state.crateMode === "buy" ? `The auction house runs out of empty Waylaid Crates and of the bundles to fill the rest.`
+    : `The auction house runs out of every bundle the crates accept.`;
+  const warn = shortBy && capped ? `<p class="warn">This page plans at most ${MAX_CRATES.toLocaleString("en-GB")} crates at a time, which get about ${Math.floor(favor).toLocaleString("en-GB")} Favor. Plan the rest after these, with the prices then.</p>`
+    : shortBy ? `<p class="warn">Can't reach ${goal.toLocaleString("en-GB")} Favor at today's listings: this plan gets about ${Math.floor(favor).toLocaleString("en-GB")}, ${Math.ceil(goal - favor).toLocaleString("en-GB")} short. ${runOut} New listings appear every hour; ${state.crateMode === "buy" ? "crates you loot yourself also count. " : ""}${state.neutral ? "" : "Ticking Blackwater AH under More options adds its stock."}</p>` : "";
+
+  // shopping list, merged over every crate in the plan
+  const name = id => ITEMS[id] || Object.keys(DATA.crateIds || {}).find(k => DATA.crateIds[k] === id) || "item " + id;
+  const link = id => `<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(name(id))}</a>`;
+  const ah = [...shop.ah].filter(([, e]) => e.q > 0).sort(([, a], [, b]) => b.cost - a.cost);
+  const thin = (id, e) => { const left = listed(LIVE, id); return left && e.q / left >= 0.5 ? ` <small class="neg">· you buy ${Math.round(e.q / left * 100)}% of what is listed</small>` : ""; };
+  const ahLi = ([id, e]) => `<li>${e.q.toLocaleString("en-GB")} × ${link(id)} <span class="muted">${gold(e.cost)}, pay up to ${gold(e.top)} each</span>${e.bw ? ` <small>· ${e.bw === e.q ? "all" : e.bw.toLocaleString("en-GB")} from Blackwater</small>` : ""}${thin(id, e)}</li>`;
+  const list = (title, items, li) => items.length ? `<div><h4 class="eyebrow">${title}</h4><ul>${items.map(li).join("")}</ul></div>` : "";
+  const vend = [...shop.vendor], crafts = [...shop.craft];
+  // Engineering parts are priced from ore (data/crates.js RECIPES): the bars in between need Mining
+  const smelt = id => /Engineering/.test(shop.craft.get(id).prof) && RECIPES[name(id)]?.mats.some(([m]) => / Ore$/.test(m));
+  const smeltTxt = "smelt the ore into bars first (Mining)";
+  const vendCost = vend.reduce((a, [id, q]) => a + VENDOR[id] * q, 0);
+  const shopHtml = list("Auction house", ah, ahLi)
+    + list("Trade-supply vendor", vend, ([id, q]) => `<li>${q.toLocaleString("en-GB")} × ${link(id)} <span class="muted">${gold(VENDOR[id] * q)}</span></li>`)
+    + list("Then craft", crafts, ([id, c]) => `<li>${c.q.toLocaleString("en-GB")} × ${link(id)} <span class="muted">${esc(c.prof)}${smelt(id) ? ", " + smeltTxt : ""}</span></li>`);
+  const fills = lines.map(p => `${p.n}x ${short(p.r.c)} with ${p.r.best.qty}x ${p.r.best.name}${p.r.best.acq.how === "craft" ? " (crafted)" : ""} each`);
+  const listName = `WFF Favor ${goal}`;
+  EXPORT.auc = aucList(listName, ah.map(([id, e]) => [name(id), e.q]));
+  EXPORT.txt = [listName,
+    ...ah.map(([id, e]) => `${e.q}x ${name(id)} (AH, pay up to ${goldText(e.top)})`),
+    ...vend.map(([id, q]) => `${q}x ${name(id)} (vendor)`),
+    ...crafts.map(([id, c]) => `craft ${c.q}x ${name(id)} (${c.prof}${smelt(id) ? "; " + smeltTxt : ""})`),
+    "", "Fill:", ...fills, `Turn in: ${TURN_IN[state.faction] || ""}`].join("\n");
+
+  $("#plan").innerHTML = `
+    <div class="plan-sum"><div class="pick"><span class="eyebrow">Total gold</span><b>${gold(cost)}</b><small>${vendCost ? `${goldText(vendCost)} of it at a vendor` : "all on the auction house"}</small></div>
+    <div><span class="eyebrow">Crates</span><b>${n.toLocaleString("en-GB")}</b><small>${state.crateMode === "buy" ? "empty crates bought too" : "your own empty crates"}</small></div>
+    <div><span class="eyebrow">Favor</span><b>${Math.floor(favor).toLocaleString("en-GB")}</b><small>${state.bonus ? "average with Performance Bonus" : `goal ${goal.toLocaleString("en-GB")}`}</small></div>
     <div><span class="eyebrow">Avg per Favor</span><b>${gold(cost / favor)}</b></div></div>
-    ${short ? `<p class="warn">The auction house runs out after about ${Math.floor(favor)} Favor at these prices.</p>` : ""}
-    <div class="table-scroll"><table class="plan"><thead><tr><th>Buy</th><th>Fill with</th><th class="num">Favor</th><th class="num">Cost</th></tr></thead><tbody>
-    ${lines.map(p => `<tr><td>${p.n} × ${p.r.c.name.replace("Waylaid Crate: ", "")}</td>
-      <td>${p.r.best.qty} × ${p.r.best.name} each${p.r.best.acq.how === "craft" ? ` <span class="craft">craft</span>` : ""}</td>
-      <td class="num">${Math.round(p.favor)}</td><td class="num">${gold(p.cost)}</td></tr>`).join("")}
+    ${warn}
+    <div class="table-scroll"><table class="plan"><thead><tr><th>Fill</th><th>With</th><th class="num">Favor</th><th class="num">Cost</th></tr></thead><tbody>
+    ${lines.map(p => `<tr><td>${p.n} × ${esc(short(p.r.c))}${p.r.c.favorEstimated ? ` <span class="est" title="Favor not published yet; estimated">est.</span>` : ""}</td>
+      <td>${p.r.best.qty} × ${p.r.best.name} each${p.r.best.acq.how === "craft" ? " " + craftTag : ""}</td>
+      <td class="num">${Math.round(p.favor).toLocaleString("en-GB")}</td><td class="num">${gold(p.cost)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="fine">Buys each crate from the cheapest listings still left after the previous ones, so it accounts for prices rising as you buy out the cheap stock.</p>`;
+    <details class="more" id="favorShop"${shopOpen ? " open" : ""}><summary>Shopping list <small>everything this plan buys, merged</small></summary>
+      <div class="rt-shop">${shopHtml}</div>
+      <div class="export-btns rt-export">
+        <button type="button" class="chip" data-copy="auc"${EXPORT.auc ? "" : " disabled"} title="Paste in Auctionator: Shopping tab → Import">Copy for Auctionator</button>
+        <button type="button" class="chip" data-copy="txt">Copy as text</button>
+        <span class="copy-msg" role="status" aria-live="polite" data-copy-msg></span></div>
+      <p class="hint">Auctionator gets the AH items only: in game open its Shopping tab, click Import and paste. "Copy as text" adds the vendor items, the crafts and which bundle goes in which crate. Turn the sealed crates in to ${esc(TURN_IN[state.faction] || "your faction's quartermaster")}.</p>
+      <textarea readonly rows="4" spellcheck="false" hidden data-copy-box aria-label="Shopping list to copy by hand"></textarea>
+    </details>
+    <p class="fine">Buys each crate from the cheapest listings still left after the previous ones, so the price rises as the cheap stock runs out. Salt, Weak Flux and Coal count at the vendor price when that is cheaper (Classic vendor data).${state.bonus ? " Favor is the average with Performance Bonus, so you may need a few more or fewer crates." : ""}${lines.some(p => p.r.c.favorEstimated) ? " Crates marked est. pay an estimated Favor (not published yet), so the total may differ." : ""}</p>`;
+  $("#favorShop").ontoggle = e => { shopOpen = e.target.open; };
+}
+
+async function copyShop(kind) {
+  const text = EXPORT[kind], msg = $("[data-copy-msg]"); if (!text || !msg) return;
+  const ok = await copyToClipboard(text);
+  msg.textContent = ok ? "Copied" : "Couldn't copy: press Ctrl+C on the selected text below";
+  // last resort: show the text, selected, for a manual copy
+  const box = $("[data-copy-box]");
+  if (ok) box.hidden = true; else { box.hidden = false; box.value = text; box.focus(); box.select(); }
+  clearTimeout(copyTimer); copyTimer = setTimeout(() => { const m = $("[data-copy-msg]"); if (m) m.textContent = ""; }, 2000);
 }
 
 // ---------- events
@@ -252,16 +316,12 @@ function bind() {
   const nt = $("#neutral"); nt.checked = state.neutral;
   nt.onchange = () => { state.neutral = nt.checked; store.set("neutral", state.neutral); render(); };
   const goal = $("#goal"); goal.value = state.goal;
-  goal.oninput = () => { state.goal = Number(goal.value) || 0; store.set("goal", state.goal); renderPlan(); };
+  let t = 0;
+  goal.oninput = () => { state.goal = Math.max(0, Math.round(Number(goal.value) || 0)); store.set("goal", state.goal); clearTimeout(t); t = setTimeout(renderPlan, 150); };
   const presets = [["Recipe (~180)", 180], ["Certification", 1000], ["Packmule Treat", 1500], ["Pack Kodo", 6000]];
   $("#presets").innerHTML = presets.map(([l, v]) => `<button class="chip" data-v="${v}">${l} · ${v}</button>`).join("");
   $("#presets").onclick = e => { const v = e.target.dataset?.v; if (v) { goal.value = v; goal.oninput(); } };
-}
-
-function ago(iso) {
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60); return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+  $("#plan").onclick = e => { const b = e.target.closest("[data-copy]"); if (b) copyShop(b.dataset.copy); };
 }
 
 async function load() {
