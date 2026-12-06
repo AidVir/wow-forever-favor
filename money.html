@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css?v=07640614">
 <link rel="stylesheet" href="money.css?v=44f7efc3">
 <!-- stamp: written by scripts/stamp.mjs, don't edit -->
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=4379aab6","./common.js":"./common.js?v=546fd6d8","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=281875ca","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=45a62f26","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=b7960bc6","./money.js":"./money.js?v=da98ee6b","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=176f0c27"}}</script>
+<script type="importmap">{"imports":{"./app.js":"./app.js?v=4379aab6","./common.js":"./common.js?v=e33bd60a","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=f23f440f","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=45a62f26","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=95d84ec4","./money.js":"./money.js?v=6e58188e","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=176f0c27"}}</script>
 <!-- /stamp -->
 </head>
 <body>
@@ -221,6 +221,7 @@
     <p><b>Reagent cost.</b> For each reagent the cheapest of: the vendor, the AH, or crafting it yourself from a recipe you know (bolts, bars, leather, up to 2 levels deep; tick Mining to smelt). AH reagents are priced by walking the order book for a whole day's worth of crafts, not just the top listing, so a single cheap listing can't create a fake margin. When the AH can't supply a full day, your crafts per day are capped at what it can supply.</p>
     <p><b>Own gathered reagents.</b> If you tick a category under <i>I gather my own</i>, those reagents cost what you would get by selling them instead: the AH price (after the cut) for as many as the market buys a day at your share, the vendor price for the rest. So a day's worth of a common fish or herb is mostly worth its vendor price, because the AH can't absorb that many raw. That is the honest cost: farming isn't free, and crafting only pays if it beats selling the raw materials. You can switch this to <i>nothing</i> to see the profit including your farming time.</p>
     <p><b>Faction patterns.</b> A pattern sold by a vendor or given by a quest only for the other faction is counted only when someone has listed it on your AH (at that price); otherwise the craft is hidden.</p>
+    <p><b>Limited stock.</b> Some vendors sell a pattern one or two at a time and restock it after an hour or more; the pattern line says so (from Classic vendor data, Forever may differ).</p>
     <p><b>Profit per craft</b> = sell price × units made − reagent cost − your time value per craft. <b>Margin</b> = profit ÷ reagent cost.</p>
     <p><b>Per day off the AH.</b> Blizzard's API never says what sold. The bot counts listings that vanished between hourly snapshots before they could expire: those were bought or cancelled by their seller, and the two look the same. So the figure is an upper limit on real sales; sellers who cancel and relist to undercut make it higher. It is used as demand. <b>Days of supply</b> = units listed ÷ units off the AH per day. With more than 2 days of supply on the AH your share shrinks in proportion (others are ahead of you in the queue); above 3 days the market is flagged <i>oversupplied</i>.</p>
     <p><b>You sell per day</b> = sales per day × your share. <b>Profit per day</b> = profit per craft × crafts you can sell per day. This is what the list is ranked by: a big margin on something that sells once a week is worth less than a small one that sells fifty times a day.</p>
@@ -254,6 +255,6 @@
     </div>
   </div>
 </footer>
-<script type="module" src="money.js?v=da98ee6b"></script>
+<script type="module" src="money.js?v=6e58188e"></script>
 </body>
 </html>

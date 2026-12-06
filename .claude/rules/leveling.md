@@ -72,10 +72,20 @@ paths:
       spent ~25% less again but lost 20–50g; 0.7 was the balance.
 - **Gold to start** (`plan().peak`, every mode but Fishing): the most gold out at once, paying each step's cost (and rank
   fees at their cap) and getting its sales in the selling mode back before the next step. Optimistic for slow AH sales.
-- **Training ranks:** `RANKS` (75/150/225 caps, skill 50/125/200, level 10/20/35). Steps break at each
+- **Training ranks:** `RANKS` (75/150/225 caps, skill 50/125/200, level 10/20/35; Cooking / First Aid Expert no level, see below). Steps break at each
   cap, a "Train X" row is shown with `TRAINERS` (Forever Expert/Artisan trainers per faction), and
   "Character level" ends the route at the last rank that level can train. The shopping list says how
   much is needed before 225 (Artisan needs level 35).
+  - `TRAINERS` lists every place Wowhead Forever's "taught by" shows for the rank spell (Expert 3464/3538/7413/4038/3811/
+    3910, Artisan 11611/9785/13920/12656/10662/12180), read 2026-12-07: an NPC is listed for a faction when Wowhead's react
+    is friendly for it, or neutral for both (Buzzek, Jarael). Forever adds Dalaran, Felwood (Shurome; Meilosh needs
+    Timbermaw rep), Mount Hyjal (Kaylaena, Engineering Artisan too) and Shen'dralas. Re-check after a patch.
+  - Cooking / First Aid Expert are vendor books (`RANK_BOOKS`: 16072, 16084): 1g (client BuyPrice), counted like a rank
+    fee and shown as "costs 1g", and no character level (client RequiredLevel 0), so `rankLevel()` gives 0 and
+    `levelCap()` doesn't gate them. Artisan for both is a quest (Clamlette Surprise 6610, Triage 6622 Horde / 6624
+    Alliance, level 35). Book seller and Triage NPC names are Classic's; Wowhead Forever confirms only their zones.
+- **Rank books in the shopping list:** `routeBooks(p)` (rank fees with a `book`) → `bookRows()` at the top of the list (vendor, seller per faction from `RANK_BOOKS`) and a line in the text export (not the Auctionator string). Artisan quests (Clamlette Surprise items, Triage) are not costed; the row says so.
+- **Limited-stock vendor patterns:** `recipes.json` `items[id].lim = [count, restock seconds]` from `data/vendor-limits.json` (`scripts/build-vendor-limits.mjs`, Classic cmangos `npc_vendor` / `npc_vendor_template`, limited only when every vendor has a limit; applied by `applyVendorLimits()` in `client-extras.mjs`). `stockNote()` (common.js) words it; leveling shows a red "limited stock" tag on steps that buy the pattern from a vendor, a red line in the shopping list and the text export; money.js adds it to the pattern line of any vendor-sold pattern (`r.src.k === "vendor"`).
 - **Tools:** `recipe.tools` = required tool categories (from the client's `SpellTotems`); top-level
   `recipes.json` `tools.categories[c] = {n, ok:[itemIds that satisfy it]}`, `tools.items[id] = {cat, bop, vendor, lvl?, skill?, sk?}`
   (`lvl` = required character level, `sk` + `skill` = required profession and rank, from the client's ItemSparse /

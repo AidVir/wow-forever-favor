@@ -1,4 +1,4 @@
-import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard } from "./common.js";
+import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard, stockNote } from "./common.js";
 import { FISH_SECONDS, catchChance, catchesPerPoint, spotYield, lureOptions, openSpots, seasonFish, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
 const RARE_STATIONS = new Set(["Black Anvil", "Black Forge", "Arcane Forge", "Moonwell", "Icebellow Anvil", "Master Forge", "Anarchist's Workbench"]);
@@ -44,17 +44,49 @@ const RANKS = [
   { name: "Expert", cap: 150, skill: 125, level: 20 },
   { name: "Artisan", cap: 225, skill: 200, level: 35 },
 ];
-// Expert / Artisan trainers per profession (WoW Forever, from the wow-professions.com guides).
+// Where to learn Expert / Artisan, per profession and faction. Trainers: Wowhead Forever "taught by" lists of the
+// rank spells (read 2026-12-07; an NPC counts for a faction when Wowhead marks it friendly, or neutral to both).
+// Books: Wowhead Forever "sold by" zones, client ItemSparse (price 1g, no level). Quests: Wowhead Forever, Classic NPCs.
 // Journeyman is taught by the trainers in every capital city.
 const TRAINERS = {
-  Alchemy: { Expert: { horde: "Doctor Herbert Halsey, Undercity", alliance: "Ainethil, Darnassus" }, Artisan: { horde: "Rogvar, Stonard (Swamp of Sorrows)", alliance: "Kylanna Windwhisper, Feathermoon Stronghold (Feralas)" } },
-  Tailoring: { Expert: { horde: "Josef Gregorian, Undercity", alliance: "Georgio Bolero, Stormwind" }, Artisan: { horde: "Daryl Stack, Tarren Mill (Hillsbrad Foothills)", alliance: "Timothy Worthington, Theramore Isle (Dustwallow Marsh)" } },
-  Blacksmithing: { Expert: { horde: "Saru Steelfury, Orgrimmar", alliance: "Bengus Deepforge, Ironforge" }, Artisan: { both: "Brikk Keencraft, Booty Bay (Stranglethorn Vale)" } },
-  Leatherworking: { Expert: { horde: "Una, Thunder Bluff", alliance: "Telonis, Darnassus" }, Artisan: { horde: "Hahrana Ironhide, Camp Mojache (Feralas)", alliance: "Drakk Stonehand, Aerie Peak (The Hinterlands)" } },
-  Enchanting: { Expert: { horde: "Hgarth, Sun Rock Retreat (Stonetalon Mountains)", alliance: "Kitta Firewind, Tower of Azora (Elwynn Forest)" }, Artisan: { both: "Annora, inside Uldaman (Badlands); bring a group" } },
-  Engineering: { Expert: { horde: "Roxxik, Orgrimmar", alliance: "Springspindle Fizzlegear, Ironforge" }, Artisan: { both: "Buzzek Bracketswing, Gadgetzan (Tanaris)" } },
-  Cooking: { Expert: { horde: "book \"Expert Cookbook\" from Wulan, Shadowprey Village (Desolace)", alliance: "book \"Expert Cookbook\" from Shandrina, Mystral Lake (Ashenvale)" }, Artisan: { both: "quest \"Clamlette Surprise\" from Dirge Quikcleave, Gadgetzan (12 Giant Egg, 10 Zesty Clam Meat, 20 Alterac Swiss)" } },
+  Alchemy: {
+    Expert: { horde: "Doctor Herbert Halsey, Undercity; or Rogvar, Stonard (Swamp of Sorrows); or Master Mycologist Shurome, Felwood", alliance: "Ainethil or Sylvanna Forestmoon, Darnassus; or Kylanna Windwhisper, Feathermoon Stronghold (Feralas); or Linzy Blackbolt or Patricia Egan, Dalaran; or Master Mycologist Shurome, Felwood" },
+    Artisan: { horde: "Rogvar, Stonard (Swamp of Sorrows); or Master Mycologist Shurome, Felwood", alliance: "Kylanna Windwhisper, Feathermoon Stronghold (Feralas); or Master Mycologist Shurome, Felwood" } },
+  Tailoring: {
+    Expert: { horde: "Josef Gregorian, Undercity; or Daryl Stack, Tarren Mill (Hillsbrad Foothills)", alliance: "Georgio Bolero or Lawrence Schneider, Stormwind; or Charles Worth, Dalaran; or Timothy Worthington, Theramore Isle (Dustwallow Marsh)" },
+    Artisan: { horde: "Daryl Stack, Tarren Mill (Hillsbrad Foothills); or Meilosh, Timbermaw Hold (Felwood, needs Timbermaw reputation)", alliance: "Timothy Worthington, Theramore Isle (Dustwallow Marsh); or Meilosh, Timbermaw Hold (Felwood, needs Timbermaw reputation)" } },
+  Blacksmithing: {
+    Expert: { horde: "Saru Steelfury, Orgrimmar; or Brikk Keencraft, Booty Bay (Stranglethorn Vale)", alliance: "Bengus Deepforge, Ironforge; or Alard Schmied, Dalaran; or Brikk Keencraft, Booty Bay (Stranglethorn Vale)" },
+    Artisan: { both: "Brikk Keencraft, Booty Bay (Stranglethorn Vale)" } },
+  Leatherworking: {
+    Expert: { horde: "Una, Thunder Bluff; or Hahrana Ironhide, Camp Mojache (Feralas); or Jarael, Shen'dralas", alliance: "Telonis, Darnassus; or Drakk Stonehand, Aerie Peak (The Hinterlands); or Jarael, Shen'dralas" },
+    Artisan: { horde: "Hahrana Ironhide, Camp Mojache (Feralas)", alliance: "Drakk Stonehand, Aerie Peak (The Hinterlands)" } },
+  Enchanting: {
+    Expert: { horde: "Hgarth, Sun Rock Retreat (Stonetalon Mountains); or Annora, inside Uldaman (Badlands)", alliance: "Kitta Firewind, Tower of Azora (Elwynn Forest); or Vanessa Sellers, Dalaran; or Annora, inside Uldaman (Badlands)" },
+    Artisan: { both: "Annora, inside the Uldaman dungeon (Badlands); bring a group" } },
+  Engineering: {
+    Expert: { horde: "Roxxik, Orgrimmar; or Buzzek Bracketswing, Gadgetzan (Tanaris); or Kaylaena Springwhisper, Mount Hyjal", alliance: "Springspindle Fizzlegear, Ironforge; or Buzzek Bracketswing, Gadgetzan (Tanaris); or Kaylaena Springwhisper, Mount Hyjal" },
+    Artisan: { both: "Buzzek Bracketswing, Gadgetzan (Tanaris); or Kaylaena Springwhisper, Mount Hyjal" } },
+  Cooking: {
+    Expert: { horde: "book \"Expert Cookbook\" from Wulan, Shadowprey Village (Desolace)", alliance: "book \"Expert Cookbook\" from Shandrina, Mystral Lake (Ashenvale)" },
+    Artisan: { both: "quest \"Clamlette Surprise\" from Dirge Quikcleave, Gadgetzan (12 Giant Egg, 10 Zesty Clam Meat, 20 Alterac Swiss)" } },
+  "First Aid": {
+    Expert: { horde: "book \"Expert First Aid - Under Wraps\" from Balai Lok'Wein, Brackenwall Village (Dustwallow Marsh)", alliance: "book \"Expert First Aid - Under Wraps\" from Deneb Walker, Stromgarde (Arathi Highlands)" },
+    Artisan: { horde: "quest \"Triage\" from Doctor Gregory Victor, Hammerfall (Arathi Highlands): save 15 patients with the bandages it gives", alliance: "quest \"Triage\" from Doctor Gustaf VanHowzen, Theramore Isle (Dustwallow Marsh): save 15 patients with the bandages it gives" } },
 };
+// Ranks learned from a vendor book: its price (client ItemSparse BuyPrice) and no character level (RequiredLevel 0).
+const RANK_BOOKS = {
+  Cooking: { Expert: { id: 16072, cost: 10000, n: "Expert Cookbook", horde: "Wulan, Desolace", alliance: "Shandrina, Ashenvale" } },
+  "First Aid": { Expert: { id: 16084, cost: 10000, n: "Expert First Aid - Under Wraps", horde: "Balai Lok'Wein, Dustwallow Marsh", alliance: "Deneb Walker, Arathi Highlands" } },
+};
+// Shopping-list rows for rank books the route reaches (p.rankFees entries with a book), bought from a vendor.
+const routeBooks = p => p.rankFees.filter(f => f.book).map(f => ({ ...RANK_BOOKS[state.prof === FISH_COOK ? "Cooking" : state.prof]?.[f.name], at: Math.max(f.cap - 25, state.from) })).filter(b => b.id);
+function bookRows(books) {
+  return books.map(b => `<tr class="pattern-row"><td>${wh(b.id, b.n)}<small>book, read it at skill ${b.at} to learn Expert</small></td>
+      <td class="num"></td><td class="num"></td><td class="num">1<small>${esc(b[state.faction])}</small></td><td class="num">${gold(b.cost)}</td>
+      <td class="num"><span class="muted">vendor</span></td></tr>`).join("");
+}
+const rankLevel = (prof, k) => RANK_BOOKS[prof]?.[k.name] ? 0 : k.level;
 function trainerFor(prof, rank) {
   if (rank === "Journeyman") return "any capital-city trainer";
   const t = TRAINERS[prof]?.[rank];
@@ -62,8 +94,9 @@ function trainerFor(prof, rank) {
 }
 // Highest skill this character can reach: each rank needs a character level.
 function levelCap() {
-  const trained = RANKS.filter(k => state.level >= k.level).length; // ranks are in level order
-  return [75, 150, 225, 300][trained];
+  const prof = state.prof === FISH_COOK ? "Cooking" : state.prof;
+  const i = RANKS.findIndex(k => state.level < rankLevel(prof, k)); // the first rank this level can't learn
+  return i < 0 ? 300 : RANKS[i].cap;
 }
 // Four route modes ("Route" control, state.mode):
 // - "profit": the cheapest recipe at every skill point, switching freely, slow recipes allowed.
@@ -189,11 +222,13 @@ function patternCost(book, r) {
   return best || { cost: 0, unknown: true };
 }
 // Where a pattern comes from, for the step's tag and details.
+// The pattern item a vendor sells (src.item), else the recipe's first pattern item.
+const patItem = r => r.src?.item ?? r.recipeItems?.[0];
 function patternText(r, pc) {
   const s = r.src;
   if (pc?.how === "owned") return "pattern from your bags";
   if (pc?.how === "ah") return `pattern ${gold(pc.cost)} on AH`;
-  if (s?.k === "vendor") return `pattern from ${esc(s.npc)}${s.faction && s.faction !== "Both" ? ` (${esc(s.faction)})` : ""}, ${gold(s.cost)}`;
+  if (s?.k === "vendor") return `pattern from ${esc(s.npc)}${s.faction && s.faction !== "Both" ? ` (${esc(s.faction)})` : ""}, ${gold(s.cost)}${(n => n ? ` <span class="neg">· ${n}</span>` : "")(stockNote(ITEMS[patItem(r)]))}`;
   if (s?.k === "quest") return `pattern from the quest "${esc(s.quest)}"`;
   if (s?.k === "drop") return `pattern drops${s.from ? ` from ${esc(s.from)}` : ""}, not on the AH now`;
   if (s?.k === "new") return "new Forever pattern, source not in our data (Merchant's Favor vendors sell many)";
@@ -737,8 +772,9 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
     let last = steps[steps.length - 1];
     const rankBreak = last && last.from < s && RANKS.some(k => k.cap === s); // train here: start a new step
     for (const k of RANKS) if (s >= k.cap && state.from < k.cap && !rankFees.some(f => f.name === k.name)) {
-      const fee = REC.ranks?.[prof.name]?.[k.name];
-      rankFees.push({ name: k.name, cap: k.cap, fee: fee ?? null });
+      const bookRank = RANK_BOOKS[prof.name]?.[k.name];
+      const fee = REC.ranks?.[prof.name]?.[k.name] ?? bookRank?.cost;
+      rankFees.push({ name: k.name, cap: k.cap, fee: fee ?? null, book: bookRank?.id });
       if (fee) total += fee;
     }
     if (!last || last.r !== r || rankBreak) {
@@ -890,7 +926,8 @@ function patTag(st) {
   const r = st.r;
   if (r.source !== "item" || st.pattern?.how === "quest") return "";
   const price = st.patPaid ? "pattern " + gold(st.patPaid) : st.pattern?.unknown ? "pattern: price unknown" : st.pattern?.how === "quest" ? "pattern: quest" : st.pattern?.how === "owned" ? "pattern: in your bags" : st.pattern?.cost ? "pattern: bought earlier" : "pattern";
-  return ` <span class="tag pat" title="${esc(patternText(r, st.pattern).replace(/<[^>]+>/g, ""))}">${price}</span>`;
+  const lim = st.pattern?.how === "vendor" && st.patPaid ? stockNote(ITEMS[patItem(r)]) : "";
+  return ` <span class="tag pat" title="${esc(patternText(r, st.pattern).replace(/<[^>]+>/g, ""))}">${price}</span>${lim ? ` <span class="tag gate" title="${esc(lim)} (Classic vendor data)">limited stock</span>` : ""}`;
 }
 function learnText(st) {
   const r = st.r, at = r.learn;
@@ -974,17 +1011,18 @@ function patternRows(list) {
     const where = pc.how === "ah" ? "AH" : `${esc(r.src?.npc || "vendor")}${r.src?.faction && r.src.faction !== "Both" ? ` (${esc(r.src.faction)})` : ""}`;
     return `<tr class="pattern-row"><td>${name}<small>pattern, needed at skill ${at}</small></td>
       <td class="num">${pc.how === "ah" ? 1 : ""}</td><td class="num">${pc.how === "ah" ? gold(pc.cost) : ""}</td>
-      <td class="num">${pc.how === "vendor" ? `1<small>${where}</small>` : ""}</td><td class="num">${gold(pc.cost)}</td>
+      <td class="num">${pc.how === "vendor" ? `1<small>${where}</small>${(n => n ? `<small class="neg">${n}</small>` : "")(stockNote(ITEMS[patItem(r)]))}` : ""}</td><td class="num">${gold(pc.cost)}</td>
       <td class="num">${pc.how === "ah" ? "cheapest listing" : `<span class="muted">vendor</span>`}</td></tr>`;
   }).join("");
 }
-function shopExport(shop, listName, patterns = []) {
+function shopExport(shop, listName, patterns = [], books = []) {
   const name = id => ITEMS[id]?.n;
   const ah = shop.filter(e => e.ah > 0 && name(e.id));
   const pats = patterns.filter(x => x.pc.how === "ah" && name(x.pc.id));
   const auc = aucList(listName, [...pats.map(x => [name(x.pc.id), 1]), ...ah.map(e => [name(e.id), e.ah])]);
   const lines = [
-    ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?")})`),
+    ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?") + (stockNote(ITEMS[patItem(x.r)]) ? ", " + stockNote(ITEMS[patItem(x.r)]) : "")})`),
+    ...books.map(b => `1x ${b.n} (vendor: ${b[state.faction]})`),
     ...ah.map(e => `${e.ah}x ${name(e.id)} (pay up to ${goldText(e.top)})`),
     ...shop.filter(e => e.vendor > 0).map(e => `${e.vendor}x ${name(e.id) || "item " + e.id} (vendor)`),
   ];
@@ -1094,7 +1132,7 @@ function render() {
     </div>`;
   const nextRank = p.capped ? RANKS.find(k => k.cap === p.capped) : null;
   $("#stuck").innerHTML = p.stuck ? `<p class="warn">Stopped at ${p.stuck.s}: the auction house doesn't have enough ${p.stuck.miss.map(id => wh(id, ITEMS[id]?.n || id)).join(", ") || "reagents"} for the remaining recipes. Try "I can smelt", Blackwater, more recipes or stations — or farm those yourself.</p>`
-    : nextRank ? `<p class="warn">Stops at ${p.capped}: ${nextRank.name} ${esc(prof.name)} needs character level ${nextRank.level} (you set ${state.level}). Change "Character level" under More options to plan further.</p>` : "";
+    : nextRank ? `<p class="warn">Stops at ${p.capped}: ${nextRank.name} ${esc(prof.name)} ${TRAINERS[prof.name]?.[nextRank.name]?.both?.startsWith("quest") || TRAINERS[prof.name]?.[nextRank.name]?.[state.faction]?.startsWith("quest") ? "is a quest that needs" : "needs"} character level ${rankLevel(prof.name, nextRank)} (you set ${state.level}). Change "Character level" under More options to plan further.</p>` : "";
 
   // Steps: the row shows what to craft, its reagents, cost and what you get back in the chosen mode.
   // Skill colours, the other selling mode, sales notes and recipe tags live in the expandable detail row.
@@ -1114,7 +1152,7 @@ function render() {
       if (trained.has(k.name) || st.from < k.cap || state.from >= k.cap) continue;
       trained.add(k.name);
       train += `<tr class="train"><td class="num rng">${k.cap}</td><td class="c-craft" colspan="${cols - 1}"><b>Train ${k.name} ${esc(prof.name)}</b> before skill ${k.cap}
-        <span class="meta">needs skill ${k.skill} and level ${k.level} · ${esc(trainerFor(prof.name, k.name))}${(f => !f ? "" : f.fee ? ` · fee ${gold(f.fee)}` : " · no trainer fee (book or quest)")(p.feeOf(k.name))}</span></td></tr>`;
+        <span class="meta">needs skill ${k.skill}${rankLevel(prof.name, k) ? ` and level ${rankLevel(prof.name, k)}` : ", any level"} · ${esc(trainerFor(prof.name, k.name))}${(f => !f ? "" : f.book ? ` · costs ${gold(f.fee)}` : f.fee ? ` · fee ${gold(f.fee)}` : " · quest: its items and time are not in the costs")(p.feeOf(k.name))}</span></td></tr>`;
     }
     const reag = r.reagents.map(([id, q]) => { const x = st.paid?.get(id); return `${q} × ${wh(id, ITEMS[id]?.n || id)}${x?.n ? ` <span class="each">${gold(Math.round(x.g / x.n))}</span>` : ""}`; }).join(", ");
     const pattern = r.source === "item" ? patternText(r, st.pattern) : "";
@@ -1189,14 +1227,14 @@ function render() {
   const split = state.from < 225 && p.steps.some(st => st.to > 225);
   const book1 = makeBook(PRICES, state.faction, state.neutral), n1 = x => x.toLocaleString("en-GB");
   KEPT = new Set(p.steps.filter(st => st.kept > 0 && st.r?.item).map(st => st.r.item));
-  $("#shop").innerHTML = patternRows(p.patterns) + shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${forTag(e)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} of them before skill 225` : "only after 225"}</small>` : ""}</td>
+  $("#shop").innerHTML = bookRows(routeBooks(p)) + patternRows(p.patterns) + shop.map(e => `<tr><td>${wh(e.id, ITEMS[e.id]?.n || e.id)}${forTag(e)}${split ? `<small>${e.pre === e.ah + e.vendor ? "all before skill 225" : e.pre ? `${e.pre.toLocaleString("en-GB")} of them before skill 225` : "only after 225"}</small>` : ""}</td>
       <td class="num">${e.ah ? n1(e.ah) : ""}</td>
       <td class="num">${e.ah ? `${gold(e.top)}<small>avg ${gold(Math.round(e.ahGold / e.ah))}</small>${e.neutral ? `<small>${e.neutral === e.ah ? "all" : n1(e.neutral)} from Blackwater</small>` : ""}` : ""}</td>
       <td class="num">${e.vendor ? `${n1(e.vendor)}<small>${gold(ITEMS[e.id]?.v)} each · <a href="https://www.wowhead.com/forever/item=${e.id}#sold-by" target="_blank" rel="noopener">who sells it</a></small>` : ""}</td>
       <td class="num">${gold(e.ahGold + e.vendGold)}</td>
       <td class="num">${e.ah ? supplyCell(e, listed(book1, e.id)) : `<span class="muted">vendor</span>`}</td></tr>`).join("");
   const last = p.steps.length ? Math.min(p.steps[p.steps.length - 1].to, state.to) : state.from;
-  EXPORT = shopExport(shop, `WFF ${prof.name} ${state.from}-${last}`, p.patterns);
+  EXPORT = shopExport(shop, `WFF ${prof.name} ${state.from}-${last}`, p.patterns, routeBooks(p));
   $("#aucStr").value = EXPORT.auc;
   $("#copyAuc").disabled = !EXPORT.auc; $("#copyTxt").disabled = !EXPORT.txt;
   renderOwned(); // "have N" on the shopping list, owned items the route needs but doesn't buy, the box's hint

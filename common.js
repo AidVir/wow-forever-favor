@@ -78,6 +78,12 @@ function paintFaction(state) {
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-checked", b.dataset.faction === state.faction));
   document.body.dataset.faction = state.faction;
 }
+// A pattern vendors sell a few at a time (recipes.json items[id].lim = [count, restock seconds], Classic server data).
+export function stockNote(item) {
+  const l = item?.lim; if (!l) return "";
+  const h = l[1] / 3600;
+  return `limited stock: ${l[0]} at a time, restocks about every ${h >= 1 ? `${Math.round(h * 10) / 10} h` : `${Math.round(l[1] / 60)} min`}`;
+}
 export const wh = (id, text) => `<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
 // Auctionator shopping-list import string (Shopping tab → Import): `List name^term^term…`, each term an

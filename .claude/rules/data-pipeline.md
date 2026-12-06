@@ -81,6 +81,7 @@ for smelting. Enchant trainer skills with no data are estimated and flagged `est
 - `data/specs.json`: which recipes need a specialization (Armorsmith, Gnomish Engineer, Tribal LW …), from Wowhead
   Forever, by hand; `client-extras.mjs` writes it into `recipes.json` (`recipe.spec`, `specs`).
 - `data/houses.json`: faction -> auction house id per region / ruleset.
+- `data/vendor-limits.json`: limited-stock vendor patterns (`node scripts/build-vendor-limits.mjs`, Classic data), then `node scripts/client-extras.mjs` writes `items[id].lim`.
 
 ## After a game patch
 

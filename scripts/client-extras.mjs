@@ -47,6 +47,14 @@ export function applyVendorRecipes(rec) {
   return n;
 }
 
+// Limited-stock vendor patterns (data/vendor-limits.json, scripts/build-vendor-limits.mjs): items[id].lim = [count, restock s].
+export function applyVendorLimits(rec, limits = JSON.parse(readFileSync(new URL("../data/vendor-limits.json", import.meta.url), "utf8"))) {
+  let n = 0;
+  for (const it of Object.values(rec.items)) delete it.lim;
+  for (const [id, lim] of Object.entries(limits.items)) if (rec.items[id]) { rec.items[id].lim = lim; n++; }
+  return n;
+}
+
 // Blizzard hotfixes that are not in the client tables (worldofwarcraft.blizzard.com/en-us/news/24315281), by recipe id.
 // `swap` = [old reagent, new reagent]; `qty` = [reagent, new count]; `set` = other fields. Safe to apply twice.
 export const HOTFIXES = {
@@ -153,6 +161,7 @@ export function addExtras(rec, { sla, totems, cats, sparse, skills = [], wci }) 
   rec.tools = tools;
   const trained = applyTrainer(rec, sla);
   applyVendorRecipes(rec);
+  applyVendorLimits(rec);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
   return { withTools, withSource, trained, hotfixed, specs };

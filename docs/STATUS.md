@@ -3,7 +3,7 @@
 Update this at the end of every chat that changes something. Keep it short: history is in git, reasons are in
 [DECISIONS.md](DECISIONS.md), and ideas with scores are in [IDEAS.md](IDEAS.md).
 
-Last updated: 2026-12-05. Client data: build 1.60.1.71139 plus hotfixes up to December 1
+Last updated: 2026-12-07. Client data: build 1.60.1.71139 plus hotfixes up to December 1
 (`data/fishing.json` zone names still come from 1.60.1.70862).
 
 ## Done
@@ -31,6 +31,9 @@ Last updated: 2026-12-05. Client data: build 1.60.1.71139 plus hotfixes up to De
 | Daily reset | 04:00 UTC assumed |
 | Bay of Storms | Base skill 330, no get-aways from 425. The user lost fish at 300 + 133, which the model says can't happen |
 | Ravaged Fishing Pole | +15 in the data; the user saw no boost |
+| Cooking / First Aid Expert books | 1g, no character level (client ItemSparse), not tried in game |
+| Meilosh (Tailoring Artisan, Felwood) | Wowhead says hostile by default; we say he needs Timbermaw reputation |
+| Limited-stock vendor patterns | 58 patterns (24 the planners buy from a vendor) from Classic 1.12 vendor data; Forever may differ |
 | Working Overtime (Legacy) | +4% skill-up chance per point, 5 points, added to the chance (beta guides; add vs multiply unknown) |
 
 ## Known limits
@@ -39,6 +42,7 @@ Last updated: 2026-12-05. Client data: build 1.60.1.71139 plus hotfixes up to De
 - AH resale is an estimate: cancelled listings count like bought ones, and the leveling page doesn't model
   deposits or undercutting (Fast AH sales assumes a 3% undercut).
 - Trainer prices and Forever learn skills come from Wowhead (`data/trainer.json`); refresh by hand after a patch.
+- Where to learn Expert / Artisan (`TRAINERS` in `leveling.js`) is from Wowhead Forever, read 2026-12-07; refresh by hand after a patch. Wowhead then put up a bot check, so the First Aid book sellers and Triage quest givers are Classic names (Wowhead Forever confirms their zones).
 - Specialization recipes come from Wowhead (`data/specs.json`); refresh by hand after a patch. The money-making page tags them in red but doesn't filter them.
 - Some vendor prices come from Classic data.
 - Favor goal planner: the craft ticks assume max skill (no skill input), "I already have them" assumes as many empty crates of any type as the plan needs, and Engineering parts are priced from ore (the list says to smelt first).
