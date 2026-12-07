@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=07640614">
+<link rel="stylesheet" href="style.css?v=83bb2dd3">
 <link rel="stylesheet" href="money.css?v=44f7efc3">
 <!-- stamp: written by scripts/stamp.mjs, don't edit -->
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=4379aab6","./common.js":"./common.js?v=e33bd60a","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=f23f440f","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=45a62f26","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=95d84ec4","./money.js":"./money.js?v=6e58188e","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=176f0c27"}}</script>
+<script type="importmap">{"imports":{"./app.js":"./app.js?v=4379aab6","./common.js":"./common.js?v=d45ca089","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=f23f440f","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=45a62f26","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=8c067924","./money.js":"./money.js?v=c6dbfbc4","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=176f0c27"}}</script>
 <!-- /stamp -->
 </head>
 <body>
@@ -232,7 +232,7 @@
     <h3>Reliability flags</h3>
     <p><i>few sales</i> (fewer units sold than your minimum), <i>one listing</i> (the price rests on one listing and nothing sold) and <i>price spike</i> (the recent price is over 1.5× the earlier average, which can mean manipulation) are hidden unless you tick <i>Show unreliable markets</i>. <i>thin reagents</i> (a day's reagents cost 15%+ more than the top listings), <i>oversupplied</i>, <i>reagent supply</i>, <i>price falling</i> (down 5%+ a day) and <i>supply rising</i> (50%+ more listed than 24 h ago: others are making it too) are shown as warnings. Arrows next to a price show its trend where there is history.</p>
     <h3>Patterns, stations and what's left out</h3>
-    <p>Pattern recipes show the pattern's cheapest AH or vendor price and how many crafts it takes to pay it back; patterns from Favor vendors or drops have no price. Recipes that need a rare station are hidden unless you tick that option. Crafts that need a specialization (Armorsmith, Gnomish Engineer, Tribal Leatherworking and so on, each from a quest chain) or a quest-reward pattern nobody sells on the AH stay in the list but get a red ⚠ tag.</p>
+    <p>Pattern recipes show the pattern's cheapest AH or vendor price and how many crafts it takes to pay it back; patterns from Favor vendors or drops have no price. Crafts that need a crafting station (Anvil, Forge, Loom, Tanning Rack …, from the client's spell requirements), or make a part at one, get a ⚠ tag with its name, red for rare ones; the details say where to find it when we know. Recipes that need a rare station are hidden unless you tick that option. Crafts that need a specialization (Armorsmith, Gnomish Engineer, Tribal Leatherworking and so on, each from a quest chain) or a quest-reward pattern nobody sells on the AH stay in the list but get a red ⚠ tag.</p>
     <p>Cooldown crafts (transmutes, Mooncloth and similar) are left out of the recipe data. Enchantments go on gear and can't be sold, so only enchanting items (rods, oils, wands) are listed. Items that were never listed or sold have no price; they may be bind-on-pickup (the data has no binding info) or just not traded yet. Each craft is ranked on its own: two crafts that use the same reagent compete for it.</p>
     <p class="fine" id="perf"></p>
   </details>
@@ -255,6 +255,6 @@
     </div>
   </div>
 </footer>
-<script type="module" src="money.js?v=6e58188e"></script>
+<script type="module" src="money.js?v=c6dbfbc4"></script>
 </body>
 </html>

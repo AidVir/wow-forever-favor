@@ -100,6 +100,13 @@ paths:
   plus the recipes (this profession up to the end skill, Mining with "I can smelt bars") making their reagents or
   tools, two levels deep. No stations: the control is hidden. `stationsOff` stays saved, but only blocks recipes
   while that station is listed (`SHOWN_STATIONS`).
+- **Station warnings:** `stepStations(st)` = the step's `recipe.needs` plus `st.subNeeds` (stations of intermediates crafted
+  for it, `Map station → part names`, collected in `applyPlan` from `craft` plan entries). A step gets a ⚠ tag (`stationTag`,
+  `.tag.station`, red `.tag.gate` for `RARE_STATIONS`) only where a station starts (not on the step before: less clutter),
+  every step's details have a "Crafting station" fact ("Forge (to make Thorium Bar)"), and `.station-note` (appended to
+  `#stuck`) lists each station with its exact skill ranges (touching steps merged) and where to find it. `RARE_STATIONS`, `stationNote()` and `stationWhere()` live in
+  `common.js`; `STATION_WHERE` names a place only for Anvil, Forge, Cooking Fire, Black Anvil, Black Forge (Forever's new
+  stations have no known location; never guess one).
 - **Inventory:** step outputs go into lots (`lots`, `takeInv`); later steps use them before buying
   (`acquire` takes `ctx.inv`, valued at the sale credit you give up). Using an item undoes its sale
   credit, so totals stay cash-correct. Steps show "keep N for later" / "uses N from earlier steps".

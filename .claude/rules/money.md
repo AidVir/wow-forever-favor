@@ -28,6 +28,9 @@ demand models (`leveling.js` still has its own copies and could switch to them).
 - **Item lookup** (`renderLookup()`): any item in prices/sales (datalist of names): what you'd get on your AH
   (`sellModel`), and per house cheapest / market price / listed (now, 24 h, 3 d from `trends.json`), units off the
   AH per day, average price taken, days of supply; plus "Made by" / "Used in" recipes. Saved as `mm:lookup`.
+- **Station tags:** `rowStations(e)` = `recipe.needs` plus the stations of intermediates in `e.deep.parts` plans; one ⚠ chip
+  after the name for all of them ("⚠ Anvil + Forge", `stationChip`, red if one is in `RARE_STATIONS` from `common.js`) and a
+  "⚠ Crafting station" line per station in the details, naming the part made there.
 - **Quest tags:** `gateTag()` adds the red `.tag.gate` (shared with leveling) to crafts with `recipe.spec` ("⚠ ARMORSMITH ONLY")
   or a quest-reward pattern with no AH listing ("⚠ QUEST"); the details repeat it. Tag only, no filter (user choice 2026-12-04).
 - **Wording:** sales.json counts listings gone early (bought *or cancelled*; expiry is excluded by the 2 h rule),

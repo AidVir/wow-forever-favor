@@ -1,7 +1,6 @@
-import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard, stockNote } from "./common.js";
+import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard, stockNote, RARE_STATIONS, stationNote, stationWhere } from "./common.js";
 import { FISH_SECONDS, catchChance, catchesPerPoint, spotYield, lureOptions, openSpots, seasonFish, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
-const RARE_STATIONS = new Set(["Black Anvil", "Black Forge", "Arcane Forge", "Moonwell", "Icebellow Anvil", "Master Forge", "Anarchist's Workbench"]);
 const state = {
   faction: store.get("faction", "horde"),
   neutral: store.get("neutral", false),
@@ -175,6 +174,12 @@ function acquire(ctx, id, qty, depth = 0, noAh = false) {
   if (have) { best.cost += invCost; best.cmp += invCost; best.plan.unshift(["inv", id, have, invCost]); }
   return best;
 }
+let RBYID = null;
+const recipeById = id => (RBYID ||= new Map(REC.professions.flatMap(p => p.recipes.map(r => [r.id, r])))).get(id);
+// Every station a step needs: its own craft's and the intermediates made for it.
+const stepStations = st => [...new Set([st.r.needs, ...(st.subNeeds?.keys() || [])].filter(Boolean))];
+// The parts made at station n for step st ("Mithril Bar"), when the step's own craft doesn't need it.
+const stationParts = (st, n) => n === st.r.needs ? [] : [...(st.subNeeds?.get(n) || [])];
 let BOOK0 = {};
 // Stations listed under "Crafting stations I can use" for the current profession and range (set by render()).
 // A station that isn't listed isn't needed by any recipe the route can use, so its saved "off" doesn't block.
@@ -586,7 +591,7 @@ function plan(future = null, usage = null, cookWant = null, { mode = state.mode,
   function applyPlan(a, s, user) {
     let invCost = 0;
     for (const [kind, iid, qq, ic, via] of a.plan) { // via: the intermediate this part makes (a bolt from cloth)
-      if (kind === "craft") continue;
+      if (kind === "craft") { const st = recipeById(iid)?.needs; if (st && user) { const m = (user.subNeeds ||= new Map()); (m.get(st) || m.set(st, new Set()).get(st)).add(ITEMS[recipeById(iid).item]?.n || recipeById(iid).name); } continue; } // a bar smelted at a Forge
       if (kind === "inv") { takeInv(iid, qq, user); invCost += ic || 0; continue; }
       const e = shopping.get(iid) || { id: iid, ah: 0, vendor: 0, pre: 0, ahGold: 0, top: 0, vendGold: 0 };
       let paid = 0;
@@ -922,6 +927,10 @@ function gateText(st) {
   if (r.source === "item" && st.pattern?.how === "quest") return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
+// Crafting station the recipe needs (rare ones in red): you can't craft it anywhere else.
+function stationTag(n) {
+  return ` <span class="tag ${RARE_STATIONS.has(n) ? "gate" : "station"}" title="${esc(stationNote(n))}">⚠ ${esc(n)}</span>`;
+}
 function patTag(st) {
   const r = st.r;
   if (r.source !== "item" || st.pattern?.how === "quest") return "";
@@ -1134,6 +1143,20 @@ function render() {
   $("#stuck").innerHTML = p.stuck ? `<p class="warn">Stopped at ${p.stuck.s}: the auction house doesn't have enough ${p.stuck.miss.map(id => wh(id, ITEMS[id]?.n || id)).join(", ") || "reagents"} for the remaining recipes. Try "I can smelt", Blackwater, more recipes or stations — or farm those yourself.</p>`
     : nextRank ? `<p class="warn">Stops at ${p.capped}: ${nextRank.name} ${esc(prof.name)} ${TRAINERS[prof.name]?.[nextRank.name]?.both?.startsWith("quest") || TRAINERS[prof.name]?.[nextRank.name]?.[state.faction]?.startsWith("quest") ? "is a quest that needs" : "needs"} character level ${rankLevel(prof.name, nextRank)} (you set ${state.level}). Change "Character level" under More options to plan further.</p>` : "";
 
+  const needSt = new Map();
+  // each station with the skill ranges of the steps that need it (touching steps merged); a step's tag shows only where a
+  // station starts (not on the step before), the box covers the rest
+  const freshSt = new Map();
+  p.steps.forEach((st, i) => {
+    const prev = i ? stepStations(p.steps[i - 1]) : [];
+    freshSt.set(st, stepStations(st).filter(n => !prev.includes(n)));
+    for (const n of stepStations(st)) {
+      const rs = needSt.get(n) || needSt.set(n, []).get(n), last = rs[rs.length - 1];
+      if (last && last[1] === st.from) last[1] = st.to; else rs.push([st.from, st.to]);
+    }
+  });
+  if (needSt.size) $("#stuck").innerHTML += `<div class="station-note"><b>⚠ Crafting stations this route needs</b> (you must stand next to one to craft):<ul>${[...needSt].map(([n, rs]) => `<li><b>${esc(n)}</b>, skill ${rs.map(([a, b]) => `${a}–${b}`).join(", ")}: ${esc(stationWhere(n))}</li>`).join("")}</ul></div>`;
+
   // Steps: the row shows what to craft, its reagents, cost and what you get back in the chosen mode.
   // Skill colours, the other selling mode, sales notes and recipe tags live in the expandable detail row.
   const retVendor = sell === "vendor";
@@ -1171,7 +1194,7 @@ function render() {
       : `<td class="num c-ret${(retVendor ? s.vendorBetter : s.ahBetter) ? " better" : ""}" data-label="${retVendor ? "Vendor" : "AH"}">${gold(retVendor ? st.vendor : st.ah)}<small>${pl((retVendor ? st.vendor - (st.ownVend || 0) : st.ah - (st.ownAh || 0)) - st.cost)}</small></td>`;
     let html = train + `<tr class="row${open ? " open" : ""}" data-key="${key}" tabindex="0" aria-expanded="${open}">
       <td class="num rng">${st.from}–${st.to}</td>
-      <td class="c-craft"><b>${st.crafts} × ${name}</b>${learnTag(st)}${(g => g ? `<div class="meta gate-note">${esc(g.long)}</div>` : "")(gateText(st))}<div class="meta">${reag}${r.needs ? ` · needs ${esc(r.needs)}` : ""}${toolsNeed.length ? ` · needs ${toolsNeed.map(esc).join(", ")}` : ""}</div>${
+      <td class="c-craft"><b>${st.crafts} × ${name}</b>${learnTag(st)}${(freshSt.get(st) || []).map(stationTag).join("")}${(g => g ? `<div class="meta gate-note">${esc(g.long)}</div>` : "")(gateText(st))}<div class="meta">${reag}${toolsNeed.length ? ` · needs ${toolsNeed.map(esc).join(", ")}` : ""}</div>${
         toolsGot.length || kept ? `<div class="meta step-act">${[toolsGot.length ? `<span class="act-tool">First: ${toolsGot.join(", ")}</span>` : "", kept ? `<span class="act-keep">Keep ${kept} for later steps</span>` : ""].filter(Boolean).join(" · ")}</div>` : ""}${used.length || fromBags ? `<div class="meta">${[fromBags ? "uses your bags" : "", used.length ? "uses earlier crafts" : ""].filter(Boolean).join(" · ")}</div>` : ""}${s?.speed ? `<div class="meta">${s.speed}</div>` : ""}</td>
       <td class="num c-cost" data-label="Cost">${gold(st.cost)}${st.once ? `<small>incl. ${[st.patPaid ? (r.source === "trainer" ? "training " : "pattern ") + gold(st.patPaid) : "", st.once - st.patPaid > 0 ? "tools " + gold(st.once - st.patPaid) : ""].filter(Boolean).join(", ")}</small>` : ""}</td>
       ${vend}${ret}
@@ -1187,6 +1210,7 @@ function render() {
         <div><span class="k">Skill-up colours</span><span>learn ${r.learn} · <span class="o">${r.yellow}</span> <span class="y">${r.green}</span> <span class="gr">${r.grey}</span></span></div>
         ${pattern ? `<div><span class="k">Pattern</span><span>${pattern}</span></div>` : ""}
         ${used.length || fromBags ? `<div><span class="k">Uses what you have</span><span>${[fromBags.replace(/<[^>]+>/g, "").trim(), used.length ? `${used.join(", ")} from earlier steps` : ""].filter(Boolean).join("; ")}</span><small>not bought again</small></div>` : ""}
+        ${stepStations(st).map(n => `<div><span class="k">Crafting station</span><span>${esc(n)}${stationParts(st, n).length ? ` (to make ${stationParts(st, n).map(esc).join(", ")})` : ""}</span><small>${esc(stationWhere(n))}</small></div>`).join("")}
         ${toolsNeed.length ? `<div><span class="k">Tools</span><span>${toolsNeed.map(esc).join(", ")}</span><small>bought or made once, the first time a step needs them</small></div>` : ""}
         ${altFact(st)}
         <div><span class="k">Crafts per point</span><span>${(st.crafts / Math.max(1, st.to - st.from)).toFixed(1)}</span><small>${st.crafts} crafts for ${st.to - st.from} points</small></div>

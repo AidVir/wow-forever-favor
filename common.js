@@ -84,6 +84,20 @@ export function stockNote(item) {
   const h = l[1] / 3600;
   return `limited stock: ${l[0]} at a time, restocks about every ${h >= 1 ? `${Math.round(h * 10) / 10} h` : `${Math.round(l[1] / 60)} min`}`;
 }
+// Crafting stations (recipe.needs, from the client's SpellCastingRequirements / SpellFocusObject): the craft only works
+// standing next to one. RARE_STATIONS are in one dungeon or zone; the rest stand in towns or you make them.
+export const RARE_STATIONS = new Set(["Black Anvil", "Black Forge", "Arcane Forge", "Moonwell", "Icebellow Anvil", "Master Forge", "Anarchist's Workbench"]);
+const STATION_WHERE = {
+  "Anvil": "next to the blacksmiths in most towns",
+  "Forge": "next to the blacksmiths in most towns",
+  "Cooking Fire": "any campfire, or light one with Basic Campfire (Simple Wood + Flint and Tinder)",
+  "Black Anvil": "only in Blackrock Depths",
+  "Black Forge": "only in Blackrock Depths",
+};
+// Where to find a station; the client doesn't say where one stands, so Forever's new ones have no place yet.
+export const stationWhere = name => STATION_WHERE[name] || "where it stands is not known yet (new in Forever)";
+// Tooltip: "Loom: you must stand next to one to craft. place not known…"
+export const stationNote = name => `${name}: craft it standing next to one. ${stationWhere(name)[0].toUpperCase() + stationWhere(name).slice(1)}.`;
 export const wh = (id, text) => `<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
 // Auctionator shopping-list import string (Shopping tab → Import): `List name^term^term…`, each term an

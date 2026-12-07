@@ -33,6 +33,7 @@ Last updated: 2026-12-07. Client data: build 1.60.1.71139 plus hotfixes up to De
 | Ravaged Fishing Pole | +15 in the data; the user saw no boost |
 | Cooking / First Aid Expert books | 1g, no character level (client ItemSparse), not tried in game |
 | Meilosh (Tailoring Artisan, Felwood) | Wowhead says hostile by default; we say he needs Timbermaw reputation |
+| Where Forever's new crafting stations stand | Loom, Spinning Wheel, Sewing Machine, Tanning Rack, Alchemy Lab, Fermenter, Iron Oven, Master Forge: the pages warn but name no place |
 | Limited-stock vendor patterns | 58 patterns (24 the planners buy from a vendor) from Classic 1.12 vendor data; Forever may differ |
 | Working Overtime (Legacy) | +4% skill-up chance per point, 5 points, added to the chance (beta guides; add vs multiply unknown) |
 

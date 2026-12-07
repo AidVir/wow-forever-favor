@@ -1,4 +1,4 @@
-import { $, store, esc, gold, makeBook, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, stockNote, acquire, salesStats, marketTrend, projectPrice } from "./common.js";
+import { $, store, esc, gold, makeBook, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, stockNote, RARE_STATIONS, stationNote, stationWhere, acquire, salesStats, marketTrend, projectPrice } from "./common.js";
 import { FISH_SECONDS, catchChance, spotYield, lureOptions, openSpots, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
 // --- rules (explained on the page under "How this is calculated") -------------------------
@@ -17,7 +17,6 @@ const VENDOR_CRAFTS = 20;     // crafts/day assumed when the vendor is the buyer
 const MAX_DEPTH = 200;        // never walk the order book for more than this many crafts
 const SHOW_MAX = 200;         // rows rendered
 const REFRESH_MS = 10 * 60e3; // reload prices and sales this often while the page is open
-const RARE_STATIONS = new Set(["Black Anvil", "Black Forge", "Arcane Forge", "Moonwell", "Icebellow Anvil", "Master Forge", "Anarchist's Workbench"]);
 
 // Raw materials a player can gather, for "I gather my own". Crafted items are never treated as gathered.
 const HERBS = new Set([2447, 765, 2449, 785, 2450, 2452, 2453, 3355, 3356, 3357, 3358, 3369, 3818, 3819, 3820, 3821, 4625, 8153, 8831, 8836, 8838, 8839, 8845, 8846, 13463, 13464, 13465, 13466, 13467, 13468, 19726, 248821, 248822, 248823, 249274, 249399, 249424]);
@@ -112,6 +111,12 @@ let TRENDS = null;
 const trend = id => marketTrend(TRENDS, SALES, state.faction, id);
 const arrow = t => !t || Math.abs(t.pct) < 0.1 ? ""
   : `<span class="mm-trend ${t.pct > 0 ? "up" : "down"}" title="${esc(t.src)}: ${t.pct > 0 ? "+" : ""}${Math.round(t.pct * 100)}%">${t.pct > 0 ? "▲" : "▼"}${Math.abs(Math.round(t.pct * 100))}%</span>`;
+
+// Crafting stations a row needs: its own craft's and those of parts it makes (a bar smelted at a Forge).
+const subCrafts = e => e.deep.parts.flatMap(p => p.plan.filter(x => x[0] === "craft").map(x => RECIPE.get(x[1])).filter(Boolean));
+const rowStations = e => [...new Set([e.r.needs, ...subCrafts(e).map(r => r.needs)].filter(Boolean))];
+// one chip for all of a row's stations ("⚠ Anvil + Forge"), red when one is rare
+const stationChip = ns => !ns.length ? "" : ` <span class="tag ${ns.some(n => RARE_STATIONS.has(n)) ? "gate" : "station"}" title="${esc(ns.map(stationNote).join(" "))}">⚠ ${ns.map(esc).join(" + ")}</span>`;
 
 // Reagents for n crafts of r. Returns { cost, parts:[{id, q, cost, plan}] } or null if unavailable.
 function reagentCost(r, n, env) {
@@ -366,7 +371,8 @@ function detail(e, sales) {
       <div><h3>Market</h3><ul class="mm-kv">${market}</ul></div>
     </div>
     ${flags}${pat}${(g => g ? `<p class="fine gate-note">⚠ ${esc(g.long)}</p>` : "")(gateText(r, e.pat))}
-    <p class="fine">${esc(r.prof)}${r.isNew ? " · new in Forever" : ""} · learn ${r.learn}${r.est ? " (est.)" : ""} · <span class="o">${r.yellow}</span> <span class="y">${r.green}</span> <span class="gr">${r.grey}</span>${r.needs ? ` · needs ${esc(r.needs)}` : ""}</p>
+    <p class="fine">${esc(r.prof)}${r.isNew ? " · new in Forever" : ""} · learn ${r.learn}${r.est ? " (est.)" : ""} · <span class="o">${r.yellow}</span> <span class="y">${r.green}</span> <span class="gr">${r.grey}</span></p>
+    ${rowStations(e).map(n => (parts => `<p class="fine"><b>⚠ Crafting station: ${esc(n)}</b>${n !== r.needs && parts.length ? ` (to make ${parts.map(esc).join(", ")})` : ""} · ${esc(stationWhere(n))}</p>`)([...new Set(subCrafts(e).filter(x => x.needs === n).map(x => ITEMS[x.item]?.n || x.name))])).join("")}
   </td></tr>`;
 }
 
@@ -401,12 +407,11 @@ function render() {
       esc(r.prof),
       r.qty > 1 ? `makes ${r.qty}` : "",
       e.pat ? `<span class="pat-txt" title="Learned from a pattern">${e.pat.unknown ? "pattern: no price" : "pattern " + gold(e.pat.cost, { short: true })}</span>` : "",
-      r.needs && RARE_STATIONS.has(r.needs) ? `needs ${esc(r.needs)}` : "",
     ].filter(Boolean).join(" · ") + e.flags.filter(f => f[1] !== "info").map(([t, k, why]) => ` <span class="mm-flag ${k}" title="${esc(why)}">${t}</span>`).join("");
     const market = e.toVendor ? `<span class="muted">vendor</span>`
       : `<span title="Units taken off the AH per day: bought, or cancelled by the seller (the API can't tell them apart)">${rate(e.perDay)}/day off AH</span>${e.guess ? "*" : ""}<small>${n0(e.nListed)} listed${e.supplyDays != null && e.nListed ? ` · ${rate(e.supplyDays)} d` : ""}</small>`;
     return `<tr class="row${open ? " open" : ""}${e.profit <= 0 ? " mm-loss" : ""}" data-id="${r.id}" tabindex="0" aria-expanded="${open}">
-      <td><div class="crate"><span class="caret">▸</span><div><b>${wh(e.id, r.name)}</b>${gateTag(r, e.pat)}<div class="meta mm-sub">${tags}</div></div></div></td>
+      <td><div class="crate"><span class="caret">▸</span><div><b>${wh(e.id, r.name)}</b>${gateTag(r, e.pat)}${stationChip(rowStations(e))}<div class="meta mm-sub">${tags}</div></div></div></td>
       <td class="num">${gold(e.sellUnit)}${arrow(e.tr)}<small>${e.toVendor ? "vendor price" : `you get · ${e.st.avg != null && e.minList != null && e.st.avg < e.minList ? "sold avg" : e.minList != null ? "listed" : "sold avg"} ${gold(e.today)}`}</small></td>
       <td class="num">${gold(e.cost)}${e.flags.some(f => f[0] === "thin reagents") ? `<small>top ${gold(e.top.cost)}</small>` : ""}</td>
       <td class="num">${pl(e.profit)}<small>${e.cost > 0 ? pct(e.margin) + " margin" : ""}</small></td>
