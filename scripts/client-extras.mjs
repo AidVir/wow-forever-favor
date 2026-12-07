@@ -47,6 +47,79 @@ export function applyVendorRecipes(rec) {
   return n;
 }
 
+// First Aid in Forever. Its manuals require skill line 2942 (a child of First Aid 129), so the recipe build didn't match
+// them (Strong Anti-Venom looked trainer-taught), and Forever added potions, poultices and tourniquets the build left out.
+// Recipe spell -> how it's learned. Sources from Wowhead Forever item pages (sold-by / dropped-by / reward-from-quest),
+// read 2026-12-07; vendor cost = the client's BuyPrice; learn skill = the manual's RequiredSkillRank. "trainer" recipes
+// get their learn skill and fee from data/trainer.json. Recipes, reagents and skill-up colours come from the client.
+export const FIRST_AID = {
+  7935: { item: 6454, src: { k: "drop", from: "mobs level 15–41 anywhere (world drop, under 0.5% each)" } }, // Strong Anti-Venom
+  7929: { item: 16112, src: { k: "vendor", npc: "Deneb Walker, Arathi Highlands (Alliance) or Balai Lok'Wein, Dustwallow Marsh (Horde)" } }, // Heavy Silk Bandage
+  10840: { item: 16113, src: { k: "vendor", npc: "Deneb Walker, Arathi Highlands (Alliance) or Balai Lok'Wein, Dustwallow Marsh (Horde)" } }, // Mageweave Bandage
+  23787: { item: 19442, src: { k: "vendor", npc: "the Argent Dawn quartermasters (needs Honored with the Argent Dawn)" } }, // Powerful Anti-Venom
+  470349: { item: 232434, src: { k: "vendor", npc: "Chief Expeditionary Requisitioner Enkles (Alliance) or Apothecary Quinard (Horde), Silithus" } }, // Dense Runecloth Bandage
+  1244431: { trainer: 1 }, 1244432: { trainer: 1 }, 1244433: { trainer: 1 }, // Minor, Lesser, Healing Potion
+  1244434: { item: 255723, src: { k: "drop", from: "Syndicate Mercenary (level 31–32, about 14%)" } }, // Greater Healing Potion
+  1244435: { item: 255725, src: { k: "drop", from: "Gordunni Shaman (level 44–45, about 15%)" } }, // Superior Healing Potion
+  1244436: { item: 255729, src: { k: "vendor", npc: "Pexmit, Mount Hyjal (also from the Horde quest \"A Rest Without Pain\")" } }, // Major Healing Potion
+  1259341: { item: 255728, src: { k: "drop", from: "Lost One Muckdweller (level 36–37, about 13%)" } }, // Potent Anti-Venom
+  1259342: { trainer: 1 }, // Simple Poultice
+  1259343: { item: 255724, src: { k: "drop", from: "Defias Enchanter (level 26–27, about 11%)" } }, // Clever Poultice
+  1259344: { item: 255727, src: { k: "drop", from: "Syndicate Sentry (level 36–37, about 13%)" } }, // Superior Poultice
+  1259345: { item: 255731, src: { k: "quest", quest: "Transmuted Tincture", faction: "Both" } }, // Powerful Poultice
+  1259347: { trainer: 1 }, // Woolen Tourniquet
+  1259348: { item: 255726, src: { k: "drop", from: "Shadowforge Tunneler (level 35–36, about 11%)" } }, // Leather Tourniquet
+  1259349: { item: 255730, src: { k: "drop", from: "Scarlet Trainee (level 30, about 5%)" } }, // Surgical Tourniquet
+};
+const FA_CAT = n => /Potion/.test(n) ? "Healing Potions" : /Poultice/.test(n) ? "Poultices" : /Tourniquet/.test(n) ? "Tourniquets" : /Venom/.test(n) ? "Curatives" : "Bandages";
+const QUALITY = ["P", "C", "U", "R", "E", "L"];
+export function applyFirstAid(rec, { sla, sparse, spellNames, spellEffects, spellReagents, focus = new Map(), wci = [] }) {
+  const p = rec.professions.find(x => x.name === "First Aid"); if (!p || !spellNames) return 0;
+  const sparseById = new Map(sparse.map(r => [Number(r.ID), r]));
+  const wciById = new Map(wci.map(i => [i.itemId, i]));
+  const name = new Map(spellNames.map(r => [Number(r.ID), r.Name_lang]));
+  const made = new Map(spellEffects.filter(e => Number(e.Effect) === 24).map(e => [Number(e.SpellID), e]));
+  const reag = new Map(spellReagents.map(r => [Number(r.SpellID), r]));
+  const addItem = id => {
+    if (rec.items[id]) return;
+    const s = sparseById.get(id), w = wciById.get(id);
+    rec.items[id] = { n: s?.Display_lang || w?.name || `Item ${id}`, q: QUALITY[Number(s?.OverallQualityID)] || "C", s: Number(s?.SellPrice) || 0 };
+    if (w?.vendorPrice) rec.items[id].v = w.vendorPrice;
+  };
+  let n = 0;
+  for (const s of sla) {
+    if (Number(s.SkillLine) !== 129) continue;
+    const spell = Number(s.Spell), how = FIRST_AID[spell]; if (!how) continue;
+    let r = p.recipes.find(x => x.id === Number(s.ID));
+    if (!r) { // a recipe the build left out: make it from the client tables
+      const e = made.get(spell), c = reag.get(spell);
+      const reagents = c ? [0, 1, 2, 3, 4, 5, 6, 7].filter(i => Number(c[`Reagent_${i}`])).map(i => [Number(c[`Reagent_${i}`]), Number(c[`ReagentCount_${i}`])]) : [];
+      if (!e || !reagents.length) continue;
+      const item = Number(e.EffectItemType), grey = Number(s.TrivialSkillLineRankHigh);
+      r = { id: Number(s.ID), name: name.get(spell) || `Spell ${spell}`, cat: "", item, qty: Math.max(1, Math.round(Number(e.EffectBasePointsF) || 1)), reagents,
+        learn: 1, yellow: 1, green: 1, grey, ups: Number(s.NumSkillUps) || 1, source: "trainer", recipeItems: [], isNew: 1 };
+      r.cat = FA_CAT(r.name);
+      const st = focus.get(spell); if (st) r.needs = st;
+      p.recipes.push(r);
+      addItem(item); reagents.forEach(([id]) => addItem(id));
+    }
+    if (how.item) { // learned from a manual
+      const m = sparseById.get(how.item), learn = Number(m?.RequiredSkillRank) || r.learn;
+      addItem(how.item);
+      r.source = "item"; r.recipeItems = [how.item]; delete r.est; delete r.train;
+      r.learn = learn;
+      r.src = { ...how.src, item: how.item, ...(how.src.k === "vendor" ? { cost: Number(m?.BuyPrice) || null, faction: "Both" } : {}) };
+      if (how.src.k === "vendor") rec.items[how.item].v = Number(m?.BuyPrice) || rec.items[how.item].v;
+      else delete rec.items[how.item].v; // a drop or quest reward: no vendor sells it
+    }
+    const y = Number(s.TrivialSkillLineRankLow);
+    r.yellow = Math.max(y, r.learn); r.grey = Number(s.TrivialSkillLineRankHigh); r.green = Math.floor((r.yellow + r.grey) / 2);
+    if (r.learn >= r.grey) r.noSkill = 1; else delete r.noSkill;
+    n++;
+  }
+  return n;
+}
+
 // Limited-stock vendor patterns (data/vendor-limits.json, scripts/build-vendor-limits.mjs): items[id].lim = [count, restock s].
 export function applyVendorLimits(rec, limits = JSON.parse(readFileSync(new URL("../data/vendor-limits.json", import.meta.url), "utf8"))) {
   let n = 0;
@@ -86,12 +159,16 @@ const wago = async (table, build) => {
 };
 
 export async function loadTables(build, wci = null) {
-  const [sla, totems, cats, sparse, skills] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine"].map(t => wago(t, build)));
+  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
+    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject"].map(t => wago(t, build)));
   wci ||= await (await fetch("https://raw.githubusercontent.com/nexus-devs/wow-classic-items/master/data/json/data.json")).json();
-  return { sla, totems, cats, sparse, skills, wci };
+  const focusName = new Map(focusObj.map(r => [Number(r.ID), r.Name_lang]));
+  const focus = new Map(casting.filter(r => Number(r.RequiresSpellFocus)).map(r => [Number(r.SpellID), focusName.get(Number(r.RequiresSpellFocus))]));
+  return { sla, totems, cats, sparse, skills, wci, spellNames, spellEffects, spellReagents, focus };
 }
 
-export function addExtras(rec, { sla, totems, cats, sparse, skills = [], wci }) {
+export function addExtras(rec, tables) {
+  const { sla, totems, cats, sparse, skills = [], wci } = tables;
   const spellOf = new Map(sla.map(r => [Number(r.ID), Number(r.Spell)]));
   const totemBySpell = new Map(totems.map(t => [Number(t.SpellID), t]));
   const sparseById = new Map(sparse.map(r => [Number(r.ID), r]));
@@ -159,12 +236,13 @@ export function addExtras(rec, { sla, totems, cats, sparse, skills = [], wci }) 
     }
   }
   rec.tools = tools;
+  const firstAid = applyFirstAid(rec, tables);
   const trained = applyTrainer(rec, sla);
   applyVendorRecipes(rec);
   applyVendorLimits(rec);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
-  return { withTools, withSource, trained, hotfixed, specs };
+  return { withTools, withSource, trained, hotfixed, specs, firstAid };
 }
 
 // recipe.spec = the specialization spell a recipe needs (data/specs.json), and rec.specs = their names.
@@ -223,5 +301,5 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/").replace(
   console.log("downloading client tables for", rec.build, "and Classic item data");
   const n = addExtras(rec, await loadTables(rec.build));
   await writeFile(file, JSON.stringify(rec));
-  console.log(`${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced`);
+  console.log(`${n.firstAid} First Aid recipes fixed or added, ${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced`);
 }

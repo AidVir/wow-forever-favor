@@ -81,6 +81,11 @@ for smelting. Enchant trainer skills with no data are estimated and flagged `est
 - `data/specs.json`: which recipes need a specialization (Armorsmith, Gnomish Engineer, Tribal LW …), from Wowhead
   Forever, by hand; `client-extras.mjs` writes it into `recipes.json` (`recipe.spec`, `specs`).
 - `data/houses.json`: faction -> auction house id per region / ruleset.
+- **First Aid** (`FIRST_AID` + `applyFirstAid()` in `scripts/client-extras.mjs`): Forever's First Aid manuals require skill line
+  2942 (child of 129), which the build missed until `build-recipes.mjs` keyed patterns by the parent line. The Blizzard-API build
+  also left out Forever's First Aid potions, poultices and tourniquets: `applyFirstAid` makes them from the client
+  (SpellName, SpellEffect, SpellReagents, SpellCastingRequirements) and sets each source by hand from Wowhead Forever item pages
+  (drop / vendor / quest, read 2026-12-07); `trainer` ones get learn skill and fee from `trainer.json`. Refresh after a patch.
 - `data/vendor-limits.json`: limited-stock vendor patterns (`node scripts/build-vendor-limits.mjs`, Classic data), then `node scripts/client-extras.mjs` writes `items[id].lim`.
 
 ## After a game patch

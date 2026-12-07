@@ -55,10 +55,12 @@ async function main() {
   // Recipe items from the Forever client itself: "Pattern: X", "Plans: X", ... with required profession + rank.
   console.log("downloading client ItemSparse / spell focus tables");
   const recipeItems = new Map(); // `${profId}|${name}` -> [{id, skill, bop}]
+  // Forever's First Aid manuals require skill line 2942, a child of First Aid (129): key patterns by the parent line
+  const parentLine = new Map((await wago("SkillLine")).filter(r => Number(r.ParentSkillLineID)).map(r => [Number(r.ID), Number(r.ParentSkillLineID)]));
   for (const r of await wago("ItemSparse")) {
     const m = (r.Display_lang || "").match(/^(Recipe|Pattern|Plans|Schematic|Formula|Manual|Blueprint|Design): (.+)$/);
     if (!m || !Number(r.RequiredSkill)) continue;
-    const key = `${r.RequiredSkill}|${m[2].toLowerCase()}`;
+    const key = `${parentLine.get(Number(r.RequiredSkill)) || r.RequiredSkill}|${m[2].toLowerCase()}`;
     (recipeItems.get(key) || recipeItems.set(key, []).get(key)).push({ id: Number(r.ID), skill: Number(r.RequiredSkillRank) || 1, bop: Number(r.Bonding) === 1 });
   }
   const focusName = new Map((await wago("SpellFocusObject")).map(r => [Number(r.ID), r.Name_lang]));
