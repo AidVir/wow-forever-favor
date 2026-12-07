@@ -13,6 +13,7 @@ const state = {
   rank: store.get("wr:rank", "All"),
   prof: store.get("wr:prof", "All"),
   tab: store.get("wr:tab", "writs"),
+  bonus: store.get("bonus", 0), // shared with the Merchant's Favor page
 };
 let PRICES, REC, ITEMS, MAKERS;
 
@@ -47,9 +48,9 @@ function rows(book) {
 }
 
 // Forged Delivery Receipt: 15 Favor (priced at the cheapest crate to fill now) + the cheapest empty crate -> 50 rep.
-// Crate level: the "Character level" box on this page (lv:level); Performance Bonus: the Favor page setting.
+// Crate level: the "Character level" box on this page (lv:level); Performance Bonus: More options (shared "bonus").
 function receipt(book) {
-  const level = store.get("lv:level", 60), bonus = store.get("bonus", 0), ids = PRICES.crateIds || {};
+  const level = store.get("lv:level", 60), bonus = state.bonus, ids = PRICES.crateIds || {};
   const profs = new Set([...state.profs, "Mining"]); // smelting is free, as for writ items
   const fav = CRATES.filter(c => c.level <= level)
     .map(c => evalCrate(book, c, { profs, bonus, crateIds: ids }))
@@ -92,7 +93,7 @@ function favorPane(rc, cheapestWrit) {
       <li>Buy the cheapest empty crate${e ? `: ${wh(e.id, crateName(e.name))} at ${gold(e.price)} (${e.n.toLocaleString("en-GB")} listed)` : ""}. An empty crate of any kind should do.</li>
       <li>Use the receipt on the crate, then hand the Notarized Shipping Container in at the camp: ${RECEIPT.rep} reputation and ${gold(RECEIPT.coin)}.</li>
     </ol>
-    <p class="hint">${r ? `Favor is priced at what earning it costs now: ${esc(crateName(r.c.name))} filled with ${r.best.qty} × ${esc(r.best.name)}${r.best.acq.how === "craft" ? " (crafted)" : ""}, crate included, at ${gold(r.perFavor)} per Favor (${RECEIPT.favor} Favor ≈ ${Math.ceil(RECEIPT.favor / r.fav - 1e-9)} of those crates). Buying a lot raises that price as the cheap stock runs out. ` : ""}With Favor you already have, it costs only the empty crate, but that Favor could buy recipes instead. For 1,000 reputation: ${per(10)} receipts, ${per(10 * RECEIPT.favor)} Favor and ${per(10)} empty crates; the <a href="favor.html">Merchant's Favor page</a> plans that much Favor as the cheap stock runs out.</p>
+    <p class="hint">${r ? `Favor is priced at what earning it costs now: ${esc(crateName(r.c.name))} filled with ${r.best.qty} × ${esc(r.best.name)}${r.best.acq.how === "craft" ? " (crafted)" : ""}, crate included, at ${gold(r.perFavor)} per Favor${state.bonus ? ` with Performance Bonus rank ${state.bonus} (average)` : ""} (${RECEIPT.favor} Favor ≈ ${Math.ceil(RECEIPT.favor / r.fav - 1e-9)} of those crates). Buying a lot raises that price as the cheap stock runs out. ` : ""}With Favor you already have, it costs only the empty crate, but that Favor could buy recipes instead. For 1,000 reputation: ${per(10)} receipts, ${per(10 * RECEIPT.favor)} Favor and ${per(10)} empty crates; the <a href="favor.html">Merchant's Favor page</a> plans that much Favor as the cheap stock runs out.</p>
     <p class="fine">Not checked in game: the cost, the reputation, the sellers and whether any empty crate works come from one beta guide (Forever Mastery). Whether there is a daily limit isn't known.</p>`;
 }
 
@@ -158,6 +159,8 @@ function bind() {
   bindFaction(state, render);
   const own = $("#own"); own.value = state.own;
   own.onchange = () => { state.own = own.value; store.set("wr:own", state.own); render(); };
+  const bonus = $("#bonus"); bonus.value = state.bonus;
+  bonus.onchange = () => { state.bonus = Number(bonus.value); store.set("bonus", state.bonus); render(); };
   const nt = $("#neutral"); nt.checked = state.neutral;
   nt.onchange = () => { state.neutral = nt.checked; store.set("neutral", state.neutral); render(); };
   document.querySelectorAll(".profs input").forEach(i => {

@@ -40,5 +40,5 @@ clipboard is refused.
 
 **Merchant's Favor tab (`receipt()` / `favorPane()` in `writs.js`):** `RECEIPT` in `data/writs.js` (beta values, one guide).
 Cost = `RECEIPT.favor` × the cheapest gold per Favor (`evalCrate` from `favor-cost.js`, shared with `app.js`; crate level from
-`lv:level`, Performance Bonus from the Favor page's `bonus`, ticked professions + Mining) + the cheapest empty crate of any kind.
+`lv:level`, Performance Bonus from the "More options" select (`bonus`, shared with the Favor page), ticked professions + Mining) + the cheapest empty crate of any kind.
 Tabs are `[data-tab]` buttons with `#pane-<tab>`, saved as `wr:tab`.

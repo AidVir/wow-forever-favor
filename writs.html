@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css?v=b6208030">
 <!-- stamp: written by scripts/stamp.mjs, don't edit -->
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=2afa4f3f","./common.js":"./common.js?v=d45ca089","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=1e25f07c","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=d769eae2","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=bf656f1b","./money.js":"./money.js?v=c6dbfbc4","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=dd0aad89"}}</script>
+<script type="importmap">{"imports":{"./app.js":"./app.js?v=2afa4f3f","./common.js":"./common.js?v=d45ca089","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=1e25f07c","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=d769eae2","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=bf656f1b","./money.js":"./money.js?v=c6dbfbc4","./writ-route.js":"./writ-route.js?v=b77b5398","./writs.js":"./writs.js?v=7ad91561"}}</script>
 <!-- /stamp -->
 </head>
 <body>
@@ -59,8 +59,15 @@
       </fieldset>
     </div>
     <details class="more" data-remember="writs-more">
-      <summary>More options <small>neutral AH</small></summary>
+      <summary>More options <small>neutral AH · Performance Bonus</small></summary>
       <div class="controls">
+        <div class="ctl">
+          <label for="bonus">Performance Bonus rank</label>
+          <select id="bonus">
+            <option value="0">None</option><option value="1">Rank 1 (5%)</option>
+            <option value="2">Rank 2 (10%)</option><option value="3">Rank 3 (15%)</option>
+          </select>
+        </div>
         <div class="ctl">
           <span class="lbl">Also buy from</span>
           <label class="chk"><input id="neutral" type="checkbox"> Blackwater AH (neutral)</label>
@@ -153,6 +160,6 @@
     </div>
   </div>
 </footer>
-<script type="module" src="writs.js?v=dd0aad89"></script>
+<script type="module" src="writs.js?v=7ad91561"></script>
 </body>
 </html>
