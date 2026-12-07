@@ -1,5 +1,6 @@
 import { CRATES, ITEMS, RECIPES, ITEM_ID, VENDOR } from "./data/crates.js";
-import { $, store, esc, gold, makeBook, buyCost, listed, ago, aucList, copyToClipboard } from "./common.js"; // common.js also remembers the "More options" drawer
+import { evalCrate as evalCrateWith } from "./favor-cost.js";
+import { $, store, esc, gold, makeBook, listed, ago, aucList, copyToClipboard } from "./common.js"; // common.js also remembers the "More options" drawer
 
 const state = {
   faction: store.get("faction", "horde"),
@@ -18,47 +19,8 @@ const goldText = c => gold(c).replace(/<[^>]+>/g, "");
 // where each faction turns sealed crates in (see "How Waylaid Crates work" on the page)
 const TURN_IN = { alliance: "Marcy Baker, Three Corners (Redridge)", horde: "Dokimi, west of the Crossroads (The Barrens)" };
 
-// ---------- pricing against a (mutable) order book
-// Cheapest way to get qty of one reagent: the whole quantity from the AH, or a trade-supply vendor.
-function source(book, id, qty) {
-  const ah = buyCost(book, id, qty), v = VENDOR[id] != null ? VENDOR[id] * qty : null;
-  if (v != null && (ah == null || v <= ah)) return { cost: v, kind: "vendor" };
-  return ah == null ? null : { cost: ah, kind: "ah" };
-}
-// Cheapest way to obtain `qty` of item `name`: buy it, or craft it from raw mats if the profession is ticked.
-// mats: [[kind "ah" | "vendor", itemId, qty]]
-function acquire(book, name, qty) {
-  const id = ITEM_ID[name];
-  const s = source(book, id, qty);
-  let best = s && { cost: s.cost, how: "buy", mats: [[s.kind, id, qty]] };
-  const r = RECIPES[name];
-  if (r && state.profs.has(r.prof)) {
-    let cost = 0; const mats = [];
-    for (const [m, per] of r.mats) {
-      const need = Math.ceil(per * qty - 1e-9), ms = source(book, ITEM_ID[m], need);
-      if (!ms) { cost = null; break; }
-      cost += ms.cost; mats.push([ms.kind, ITEM_ID[m], need]);
-    }
-    if (cost != null && (!best || cost < best.cost)) best = { cost, how: "craft", prof: r.prof, mats };
-  }
-  return best;
-}
-
-function expectedFavor(c) { return c.favor * (1 + 0.05 * state.bonus); }
-
-function evalCrate(book, c) {
-  const crateId = DATA?.crateIds?.[c.name];
-  const crateCost = state.crateMode === "own" ? 0 : (crateId ? buyCost(book, crateId, 1) : null);
-  const bundles = c.bundles.map(bd => {
-    const name = ITEMS[bd.id];
-    const a = acquire(book, name, bd.qty);
-    return { ...bd, name, listed: listed(book, bd.id), acq: a, cost: a?.cost ?? null };
-  }).sort((x, y) => (x.cost ?? Infinity) - (y.cost ?? Infinity));
-  const best = bundles[0]?.cost != null ? bundles[0] : null;
-  const total = best && crateCost != null ? best.cost + crateCost : null;
-  const fav = expectedFavor(c);
-  return { c, crateId, crateCost, bundles, best, total, perFavor: total != null ? total / fav : null, fav };
-}
+// ---------- pricing against a (mutable) order book: favor-cost.js
+const evalCrate = (book, c) => evalCrateWith(book, c, { profs: state.profs, crateMode: state.crateMode, bonus: state.bonus, crateIds: DATA?.crateIds });
 
 // ---------- render
 const bookFor = faction => makeBook(DATA, faction, state.neutral);

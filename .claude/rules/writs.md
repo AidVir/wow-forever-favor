@@ -37,3 +37,8 @@ proven optimum. `priceSet()` prices the chosen writs on one shrinking order book
 bought writs included, list `WFF Writs <start>`) and "Copy as text" (AH, vendor and craft lines), from the open writs
 only. Buttons use `data-copy` in the `#route` click handler; a hidden `textarea[data-copy-box]` shows the text when the
 clipboard is refused.
+
+**Merchant's Favor tab (`receipt()` / `favorPane()` in `writs.js`):** `RECEIPT` in `data/writs.js` (beta values, one guide).
+Cost = `RECEIPT.favor` × the cheapest gold per Favor (`evalCrate` from `favor-cost.js`, shared with `app.js`; crate level from
+`lv:level`, Performance Bonus from the Favor page's `bonus`, ticked professions + Mining) + the cheapest empty crate of any kind.
+Tabs are `[data-tab]` buttons with `#pane-<tab>`, saved as `wr:tab`.

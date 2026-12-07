@@ -3,7 +3,7 @@
 Update this at the end of every chat that changes something. Keep it short: history is in git, reasons are in
 [DECISIONS.md](DECISIONS.md), and ideas with scores are in [IDEAS.md](IDEAS.md).
 
-Last updated: 2026-12-07. Client data: build 1.60.1.71139 plus hotfixes up to December 1
+Last updated: 2026-12-08. Client data: build 1.60.1.71139 plus hotfixes up to December 1
 (`data/fishing.json` zone names still come from 1.60.1.70862).
 
 ## Done
@@ -12,7 +12,7 @@ Last updated: 2026-12-07. Client data: build 1.60.1.71139 plus hotfixes up to De
   ranks, tools, stations, pattern sources, owned materials (valued at their sale price, not free; profit subtracts them), buy-vs-craft counts time per craft, "Least gold" weighs gold only (crafts bolts for points; the time box stays editable), sell table shows list price (market price, not one lowball listing), vendor count, AH only when it pays 10%+ / 20c+ over vendor; shopping list shows pay-up-to price, cost, thin supply and the patterns to buy (owned patterns count), steps show the price per reagent, thin-market and Blackwater notes, share link, Auctionator / text export. Quest-reward patterns and specialization recipes (Armorsmith, Gnomish Engineer, Tribal LW …) are out of the default; opt in under More options, and such steps get a red ⚠ QUEST / ⚠ ARMORSMITH ONLY tag. All 10 changes
   in [LEVELING-REVIEW.md](LEVELING-REVIEW.md) are done (no Merchant's Favor recipe sources).
 - **Merchant's Favor:** 30 crates ranked by gold per Favor. Goal planner: which crates to fill for a Favor target on a shrinking order book (says how far the AH gets when it runs out, and why), Salt / Weak Flux / Coal at vendor price, merged shopping list (AH with pay-up-to, vendor, crafts) that copies as an Auctionator import string or text.
-- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text. Optional "Hearthstone set to": the route may hearth once where it saves the most time.
+- **Writs:** 150 writs ranked by gold per 100 reputation, and a daily route: cheapest writs grouped by turn-in place; its shopping list copies as an Auctionator import string or text. Optional "Hearthstone set to": the route may hearth once where it saves the most time. "Merchant's Favor" tab: Forged Delivery Receipt (15 Favor + an empty crate → 50 rep) per 100 rep, Favor valued at the cheapest crate fill now, next to the cheapest writ; also a hero row.
 - **Money making:** crafts and fishing spots by profit per day, what to do with the catch, item lookup.
 - **Deploy:** `.nojekyll`; `scripts/stamp.mjs` puts content hashes on scripts, CSS and static JSON (live ~1 min after a push, Ctrl+F5).
 - **Price bot:** hourly snapshots, listings off the AH, 7-day trends, for the EU PvP houses.
@@ -23,6 +23,7 @@ Last updated: 2026-12-07. Client data: build 1.60.1.71139 plus hotfixes up to De
 |---|---|
 | Wool Cloth in a Journeyman Textiles crate | 40 (the client label says 20) |
 | Artisan crate Favor | 20 / 40, estimates |
+| Forged Delivery Receipt | 15 Favor at Friendly, 50 rep + 1s, any empty crate, no daily limit known; one beta guide (Forever Mastery) |
 | Writ daily limit | Once per writ per day (the user says so too); one guide says one per rank |
 | New reagent counts for Skywall Souffle, Pincer Bites, SAF-T Tabs, SAF-T Copper Bomb | 1 each; Blizzard gave no number |
 | Auctionator import string in the Forever client | Format taken from Auctionator's source |

@@ -615,3 +615,8 @@ details.more > .opt-group:first-of-type { border-top: 0; padding-top: 0; }
 .rt-writ.done > div, .rt-writ.done > .num { opacity: .5; text-decoration: line-through; }
 .rt-shop { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-3); font-size: 13.5px; }
 .rt-shop h4 { margin: 0 0 4px; }
+
+/* tabs inside a panel (writs page: Writs / Merchant's Favor) */
+.tabbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.tabbar .chip { font-size: var(--fs-sm); }
+.steps-list { margin: 0 0 var(--sp-3); padding-left: 1.4em; display: grid; gap: 6px; font-size: var(--fs-sm); max-width: 95ch; }

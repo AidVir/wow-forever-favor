@@ -8,6 +8,15 @@
 export const WRIT_REP = { Journeyman: 75, Expert: 125, Artisan: 200 };
 export const ENVELOPES = { Journeyman: 262888, Expert: 262889, Artisan: 262890 };
 
+// Forged Delivery Receipt: bought with Merchant's Favor from the forger at the faction camp, used on an empty
+// Waylaid Crate, which becomes a Notarized Shipping Container worth reputation (and 1 silver) at the camp.
+// Source: forevermastery.com/en/guides/wow-forever-merchants-favor (beta data, updated 2026-11-19); one guide only.
+// NOT VERIFIED IN GAME: the numbers, whether any empty crate works, and any daily limit.
+export const RECEIPT = {
+  favor: 15, rep: 50, coin: 100, standing: "Friendly",
+  seller: { horde: "Kurvelk Shadowhoof", alliance: "Dianne Softstep" },
+};
+
 // [writItemId, profession, rank, requiredItemId, qty, yellowSkill, side?]
 const J = "Journeyman", E = "Expert", A = "Artisan";
 const AL = "Alchemy", BS = "Blacksmithing", EN = "Engineering", LW = "Leatherworking", TA = "Tailoring";

@@ -18,6 +18,7 @@ paths:
   248682–248713. Bundle quantities match the client ("Stock Crate" spells), except Wool Cloth in Journeyman Textiles:
   the label says 20, the fill spell's reagents say 40 (we use 40). Crates and writs also drop in dungeons (hotfix 2026-11-09).
   Turn-ins: Alliance Marcy Baker (Three Corners, Redridge), Horde Dokimi (west of the Crossroads, Barrens).
+- **Crate pricing** (`source` / `acquire` / `evalCrate`) is in `favor-cost.js`, shared by `app.js` and `writs.js`.
 - **Favor goal planner (`app.js` `planGoal`):** greedy lowest gold per Favor, each crate priced on what the
   previous ones left in the order book (only crates that use a bought item are re-priced); within 40 Favor of the goal
   it picks the crate that finishes it cheapest. Capped at 3,000 crates. Reagents a vendor sells (`VENDOR` in
@@ -28,5 +29,7 @@ paths:
   - Writs are tradeable, give no Favor, and each one can be completed once per day.
   - Item ids are 264011–264160.
   - Sealed envelopes are 262888/262889/262890.
+- **Forged Delivery Receipt** (beta, one guide): 15 Favor at Friendly from the camp forger (Kurvelk Shadowhoof /
+  Dianne Softstep); used on an empty Waylaid Crate it makes a Notarized Shipping Container: 50 reputation and 1 silver.
 - **Skill-up chance:** orange (below yellow) always gives a point. Otherwise the chance is
   (grey − skill) / (grey − yellow); green = average of yellow and grey.
