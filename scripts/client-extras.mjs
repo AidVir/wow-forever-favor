@@ -128,6 +128,15 @@ export function applyVendorLimits(rec, limits = JSON.parse(readFileSync(new URL(
   return n;
 }
 
+// Items with a random enchantment ("Green Lens of the Owl"): items[id].rnd = 1, from the "<Random enchantment>" tooltip
+// line in Classic item data. Their AH name carries the suffix, so the Auctionator export can't search the exact name.
+export function applyRandom(rec, wci) {
+  let n = 0;
+  for (const it of Object.values(rec.items)) delete it.rnd;
+  for (const i of wci) if (rec.items[i.itemId] && i.tooltip?.some(t => t.label === "<Random enchantment>")) { rec.items[i.itemId].rnd = 1; n++; }
+  return n;
+}
+
 // Blizzard hotfixes that are not in the client tables (worldofwarcraft.blizzard.com/en-us/news/24315281), by recipe id.
 // `swap` = [old reagent, new reagent]; `qty` = [reagent, new count]; `set` = other fields. Safe to apply twice.
 export const HOTFIXES = {
@@ -240,6 +249,7 @@ export function addExtras(rec, tables) {
   const trained = applyTrainer(rec, sla);
   applyVendorRecipes(rec);
   applyVendorLimits(rec);
+  applyRandom(rec, wci);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
   return { withTools, withSource, trained, hotfixed, specs, firstAid };

@@ -330,7 +330,7 @@ export function drawRoute(ctx) {
     + list("Craft, in this order", sum.craft,(id, q) => { const r = recipes.get(id); return line(r.item, q * r.qty); });
   // export: Auctionator gets the AH items (writs included when bought), the text gets everything
   const listName = `WFF Writs ${startName(faction)}`;
-  EXPORT.auc = aucList(listName, [...sum.ah].map(([id, q]) => [REC.items[id]?.n, q]));
+  EXPORT.auc = aucList(listName, [...sum.ah].map(([id, q]) => [REC.items[id]?.n, q, REC.items[id]?.rnd]));
   const txt = [...[...sum.ah].map(([id, q]) => `${q}x ${name(id)} (AH)`), ...[...sum.vendor].map(([id, q]) => `${q}x ${name(id)} (vendor)`),
     ...[...sum.craft].map(([id, q]) => { const r = recipes.get(id); return `craft ${q * r.qty}x ${name(r.item)} (${profOf.get(id)})`; })];
   EXPORT.txt = txt.length ? `${listName}\n${txt.join("\n")}` : "";

@@ -26,7 +26,7 @@ Last updated: 2026-12-08. Client data: build 1.60.1.71139 plus hotfixes up to De
 | Forged Delivery Receipt | 15 Favor at Friendly, 50 rep + 1s, any empty crate, no daily limit known; one beta guide (Forever Mastery) |
 | Writ daily limit | Once per writ per day (the user says so too); one guide says one per rank |
 | New reagent counts for Skywall Souffle, Pincer Bites, SAF-T Tabs, SAF-T Copper Bomb | 1 each; Blizzard gave no number |
-| Auctionator import string in the Forever client | Format taken from Auctionator's source |
+| Auctionator import string in the Forever client | Format taken from Auctionator's source. Random-enchantment items (Green Lens, Wild Leather gear, Dark Iron Boots: `items[id].rnd`) use a contains search, since their AH name has a suffix; not tried in game |
 | Writ turn-ins | 140 of 150 known (94 from foreverchanges.pro, 46 from one addon), none checked in game |
 | Writ route times | Estimates; terrain, mobs and PvP ignored; the inn is taken to be at the flight master |
 | Daily reset | 04:00 UTC assumed |

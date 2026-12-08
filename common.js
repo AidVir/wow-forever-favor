@@ -106,13 +106,15 @@ export const wh = (id, text) => `<a href="https://www.wowhead.com/forever/item=$
 // is an exact-name search, tier "#" means none, empty fields mean any. Source (Auctionator v284, Classic):
 // Source/Shopping/ImportExport.lua, Source/Search/Advanced.lua, Constants/Main.lua, mirrored at
 // https://github.com/zhaochengw/WOW-AddOns-Classic/tree/HEAD/Auctionator/Source (upstream repo is gone).
-// items: [[name, qty]]; returns "" when there is nothing to buy.
+// items: [[name, qty, random?]]; returns "" when there is nothing to buy. An item with a random enchantment
+// (recipes.json items[id].rnd) is listed on the AH as "Green Lens of the Owl", which an exact search for
+// "Green Lens" never finds, so it gets a plain (contains) search instead.
 export function aucList(listName, items) {
   // "^", ";", quotes and line breaks are the format's separators, so keep them out of names
   const clean = s => String(s).replace(/[\^;\r\n"]/g, " ").trim();
-  const term = (n, q) => [`"${clean(n)}"`, "", "", "", "", "", "", "", "", "", "", "#", "", q].join(";");
+  const term = (n, q, rnd) => [rnd ? clean(n) : `"${clean(n)}"`, "", "", "", "", "", "", "", "", "", "", "#", "", q].join(";");
   const ok = items.filter(([n, q]) => n && q > 0);
-  return ok.length ? [clean(listName), ...ok.map(([n, q]) => term(n, q))].join("^") : "";
+  return ok.length ? [clean(listName), ...ok.map(([n, q, rnd]) => term(n, q, rnd))].join("^") : "";
 }
 // Copies text; true when it worked (clipboard API, then the old execCommand way for insecure pages)
 export async function copyToClipboard(text) {

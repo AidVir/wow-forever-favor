@@ -1028,7 +1028,7 @@ function shopExport(shop, listName, patterns = [], books = []) {
   const name = id => ITEMS[id]?.n;
   const ah = shop.filter(e => e.ah > 0 && name(e.id));
   const pats = patterns.filter(x => x.pc.how === "ah" && name(x.pc.id));
-  const auc = aucList(listName, [...pats.map(x => [name(x.pc.id), 1]), ...ah.map(e => [name(e.id), e.ah])]);
+  const auc = aucList(listName, [...pats.map(x => [name(x.pc.id), 1]), ...ah.map(e => [name(e.id), e.ah, ITEMS[e.id].rnd])]);
   const lines = [
     ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?") + (stockNote(ITEMS[patItem(x.r)]) ? ", " + stockNote(ITEMS[patItem(x.r)]) : "")})`),
     ...books.map(b => `1x ${b.n} (vendor: ${b[state.faction]})`),
