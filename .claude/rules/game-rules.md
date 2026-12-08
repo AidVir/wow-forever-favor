@@ -23,7 +23,8 @@ paths:
   previous ones left in the order book (only crates that use a bought item are re-priced); within 40 Favor of the goal
   it picks the crate that finishes it cheapest. Capped at 3,000 crates. Reagents a vendor sells (`VENDOR` in
   `data/crates.js`, copied from `recipes.json` "v") count at vendor price when cheaper. The shopping list and export come
-  from the same plan.
+  from the same plan. It plans the Favor still needed: goal (a `REWARDS` entry or a custom amount) minus "Favor I have".
+  `REWARDS` costs come from guides (docs/IDEAS.md #3); the note under the controls lists each reward's other gates.
 - **Craftsman's Writs:**
   - Reputation by rank: Journeyman 75, Expert 125, Artisan 200.
   - Writs are tradeable, give no Favor, and each one can be completed once per day.

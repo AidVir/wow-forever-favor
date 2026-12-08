@@ -10,6 +10,8 @@ const state = {
   profs: new Set(store.get("profs", [])),
   cat: store.get("cat", "All"),
   goal: store.get("goal", 1000),
+  reward: store.get("reward", ""),
+  have: store.get("have", 0),
   neutral: store.get("neutral", false),
   open: new Set(),
 };
@@ -17,6 +19,16 @@ let DATA = null, LIVE = {};
 const short = c => c.name.replace("Waylaid Crate: ", "");
 const goldText = c => gold(c).replace(/<[^>]+>/g, "");
 // where each faction turns sealed crates in (see "How Waylaid Crates work" on the page)
+// Favor rewards to plan for (guides: Forever Mastery, warcraft.wiki.gg; see docs/IDEAS.md). Favor isn't the only
+// gate: "needs" lists the rest. REP is the camp faction whose reputation they ask for.
+const REWARDS = [
+  { id: "kodo", name: "Reins of the Pack Kodo", favor: 6000, needs: "Exalted with {rep}, level 60 and Journeyman Riding" },
+  { id: "mule", name: "Packmule Treat", favor: 1500, needs: "Revered with {rep}" },
+  { id: "ad", name: "Advertising License Application", favor: 1200, needs: "Honored with {rep}" },
+  { id: "cert", name: "Profession certification title", favor: 1000, needs: "skill 300 in that profession" },
+  { id: "recipe", name: "Favor recipe (30–360, about 180)", favor: 180, needs: "a reputation rank that depends on the recipe; check its price at the vendor" },
+];
+const REP = { alliance: "Azeroth Commerce Authority", horde: "Durotar Supply and Logistics" };
 const TURN_IN = { alliance: "Marcy Baker, Three Corners (Redridge)", horde: "Dokimi, west of the Crossroads (The Barrens)" };
 
 // ---------- pricing against a (mutable) order book: favor-cost.js
@@ -183,10 +195,16 @@ function planGoal(goal) {
 let EXPORT = { auc: "", txt: "" }, shopOpen = false, copyTimer = 0;
 function renderPlan() {
   if (!DATA) return;
-  const goal = Math.max(0, Number(state.goal) || 0);
-  const { lines, shop, favor, cost, n, capped, why } = planGoal(goal);
+  const target = Math.max(0, Number(state.goal) || 0), have = Math.max(0, Number(state.have) || 0);
+  const goal = Math.max(0, target - have); // Favor still to earn
+  const rw = REWARDS.find(r => r.id === state.reward);
+  const note = $("#rewardNote");
+  note.hidden = !rw;
+  if (rw) note.textContent = `${rw.name} also needs ${rw.needs.replace("{rep}", REP[state.faction] || "the camp faction")}. Favor amounts come from community guides.`;
   EXPORT = { auc: "", txt: "" };
-  if (!goal) { $("#plan").innerHTML = `<p class="muted">Enter how much Merchant's Favor you need.</p>`; return; }
+  if (!target) { $("#plan").innerHTML = `<p class="muted">Pick a goal or enter how much Merchant's Favor it costs.</p>`; return; }
+  if (!goal) { $("#plan").innerHTML = `<p class="pos">You have ${have.toLocaleString("en-GB")} Favor: enough for this goal (${target.toLocaleString("en-GB")}). No crates needed.</p>`; return; }
+  const { lines, shop, favor, cost, n, capped, why } = planGoal(goal);
   if (!CRATES.some(available)) { $("#plan").innerHTML = `<p class="warn">Waylaid Crates start at level ${Math.min(...CRATES.map(c => c.level))}.</p>`; return; }
   if (!lines.length) {
     $("#plan").innerHTML = `<p class="warn">Nothing on the auction house can fill a crate right now${why.noCrate && state.crateMode === "buy" ? ": no empty Waylaid Crates are listed. If you have your own, set Empty crates to \"I already have them\"" : ""}.</p>`;
@@ -198,7 +216,7 @@ function renderPlan() {
     : why.noCrate && state.crateMode === "buy" ? `The auction house runs out of empty Waylaid Crates and of the bundles to fill the rest.`
     : `The auction house runs out of every bundle the crates accept.`;
   const warn = shortBy && capped ? `<p class="warn">This page plans at most ${MAX_CRATES.toLocaleString("en-GB")} crates at a time, which get about ${Math.floor(favor).toLocaleString("en-GB")} Favor. Plan the rest after these, with the prices then.</p>`
-    : shortBy ? `<p class="warn">Can't reach ${goal.toLocaleString("en-GB")} Favor at today's listings: this plan gets about ${Math.floor(favor).toLocaleString("en-GB")}, ${Math.ceil(goal - favor).toLocaleString("en-GB")} short. ${runOut} New listings appear every hour; ${state.crateMode === "buy" ? "crates you loot yourself also count. " : ""}${state.neutral ? "" : "Ticking Blackwater AH under More options adds its stock."}</p>` : "";
+    : shortBy ? `<p class="warn">Can't earn the ${goal.toLocaleString("en-GB")} Favor you still need at today's listings: this plan gets about ${Math.floor(favor).toLocaleString("en-GB")}, ${Math.ceil(goal - favor).toLocaleString("en-GB")} short. ${runOut} New listings appear every hour; ${state.crateMode === "buy" ? "crates you loot yourself also count. " : ""}${state.neutral ? "" : "Ticking Blackwater AH under More options adds its stock."}</p>` : "";
 
   // shopping list, merged over every crate in the plan
   const name = id => ITEMS[id] || Object.keys(DATA.crateIds || {}).find(k => DATA.crateIds[k] === id) || "item " + id;
@@ -225,9 +243,10 @@ function renderPlan() {
     "", "Fill:", ...fills, `Turn in: ${TURN_IN[state.faction] || ""}`].join("\n");
 
   $("#plan").innerHTML = `
+    <p class="plan-need">You need <b>${goal.toLocaleString("en-GB")} more Favor</b>${have ? ` (${target.toLocaleString("en-GB")} − ${have.toLocaleString("en-GB")} you have)` : ""}${shortBy ? "" : `: about <b>${gold(cost)}</b> in crates at today's prices${lines.some(p => p.r.c.favorEstimated) ? " (some crates pay an estimated Favor)" : ""}`}.${rw ? ` Any gold price at the vendor comes on top.` : ""}</p>
     <div class="plan-sum"><div class="pick"><span class="eyebrow">Total gold</span><b>${gold(cost)}</b><small>${vendCost ? `${goldText(vendCost)} of it at a vendor` : "all on the auction house"}</small></div>
     <div><span class="eyebrow">Crates</span><b>${n.toLocaleString("en-GB")}</b><small>${state.crateMode === "buy" ? "empty crates bought too" : "your own empty crates"}</small></div>
-    <div><span class="eyebrow">Favor</span><b>${Math.floor(favor).toLocaleString("en-GB")}</b><small>${state.bonus ? "average with Performance Bonus" : `goal ${goal.toLocaleString("en-GB")}`}</small></div>
+    <div><span class="eyebrow">Favor</span><b>${Math.floor(favor).toLocaleString("en-GB")}</b><small>${state.bonus ? "average with Performance Bonus" : have ? `goal ${target.toLocaleString("en-GB")}, you have ${have.toLocaleString("en-GB")}` : `goal ${target.toLocaleString("en-GB")}`}</small></div>
     <div><span class="eyebrow">Avg per Favor</span><b>${gold(cost / favor)}</b></div></div>
     ${warn}
     <div class="table-scroll"><table class="plan"><thead><tr><th>Fill</th><th>With</th><th class="num">Favor</th><th class="num">Cost</th></tr></thead><tbody>
@@ -277,12 +296,24 @@ function bind() {
   $("#rows").onkeydown = e => { const tr = e.target.closest("tr.row"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } };
   const nt = $("#neutral"); nt.checked = state.neutral;
   nt.onchange = () => { state.neutral = nt.checked; store.set("neutral", state.neutral); render(); };
-  const goal = $("#goal"); goal.value = state.goal;
+  const goal = $("#goal"), have = $("#have"), reward = $("#reward");
+  reward.innerHTML = `<option value="">Custom amount</option>` + REWARDS.map(r => `<option value="${r.id}">${esc(r.name)} · ${r.favor.toLocaleString("en-GB")}</option>`).join("");
+  if (!REWARDS.some(r => r.id === state.reward)) state.reward = "";
+  reward.value = state.reward; goal.value = state.goal; have.value = state.have;
   let t = 0;
-  goal.oninput = () => { state.goal = Math.max(0, Math.round(Number(goal.value) || 0)); store.set("goal", state.goal); clearTimeout(t); t = setTimeout(renderPlan, 150); };
-  const presets = [["Recipe (~180)", 180], ["Certification", 1000], ["Packmule Treat", 1500], ["Pack Kodo", 6000]];
-  $("#presets").innerHTML = presets.map(([l, v]) => `<button class="chip" data-v="${v}">${l} · ${v}</button>`).join("");
-  $("#presets").onclick = e => { const v = e.target.dataset?.v; if (v) { goal.value = v; goal.oninput(); } };
+  const later = () => { clearTimeout(t); t = setTimeout(renderPlan, 150); };
+  goal.oninput = () => {
+    state.goal = Math.max(0, Math.round(Number(goal.value) || 0)); store.set("goal", state.goal);
+    if (state.reward && REWARDS.find(r => r.id === state.reward).favor !== state.goal) { state.reward = ""; reward.value = ""; store.set("reward", ""); $("#rewardNote").hidden = true; }
+    later();
+  };
+  have.oninput = () => { state.have = Math.max(0, Math.round(Number(have.value) || 0)); store.set("have", state.have); later(); };
+  reward.onchange = () => {
+    state.reward = reward.value; store.set("reward", state.reward);
+    const r = REWARDS.find(x => x.id === state.reward);
+    if (r) { goal.value = r.favor; state.goal = r.favor; store.set("goal", r.favor); }
+    renderPlan();
+  };
   $("#plan").onclick = e => { const b = e.target.closest("[data-copy]"); if (b) copyShop(b.dataset.copy); };
 }
 

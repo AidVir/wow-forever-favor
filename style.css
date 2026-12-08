@@ -366,7 +366,8 @@ tr.detail:hover > td { background: var(--surface-2); }
 
 /* ---------- planners ---------- */
 .goal { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: end; margin-bottom: var(--sp-4); }
-.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-need { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
+#rewardNote { margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); }
 .plan-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: var(--sp-4); }
 .plan-sum > div {
   display: grid; align-content: start; gap: 2px;
