@@ -1,8 +1,8 @@
 import { $, store, esc, gold, makeBook, buyCost, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh } from "./common.js";
-import { WRITS, ENVELOPES, WRIT_REP, RECEIPT } from "./data/writs.js";
+import { WRITS, ENVELOPES, WRIT_REP, WRIT_LEVEL, RECEIPT } from "./data/writs.js";
 import { CRATES } from "./data/crates.js";
 import { evalCrate } from "./favor-cost.js";
-import { setupRoute, drawRoute, turnIn } from "./writ-route.js";
+import { setupRoute, drawRoute, turnIn, doneWrits, setDone, charLevel } from "./writ-route.js";
 
 const PROFS = ["Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring"];
 const state = {
@@ -80,10 +80,10 @@ function favorPane(rc, cheapestWrit) {
   const missing = !e ? `<p class="warn">No empty Waylaid Crates are listed right now, so a receipt has nothing to go on. Crates you loot yourself work too.</p>`
     : !r ? `<p class="warn">No crate can be filled from the auction house right now, so Favor can't be priced. With Favor you already have, 100 reputation costs only the empty crates below.</p>` : "";
   return `<div class="panel-head"><div><h2>${FACTION[state.faction]} reputation for Merchant's Favor</h2>
-      <p>A Forged Delivery Receipt turns an empty Waylaid Crate into a Notarized Shipping Container, worth ${RECEIPT.rep} reputation. Do the day's writs first: the Daily route above is usually cheaper, and receipts are for reputation beyond it.</p></div></div>
+      <p>A Forged Delivery Receipt turns an empty Waylaid Crate into a Notarized Shipping Container, worth ${RECEIPT.rep} reputation. Each writ pays only once per character, so receipts are for reputation beyond your writs, or when the open writs cost more.</p></div></div>
     <div class="plan-sum">
       <div class="pick"><span class="eyebrow">Per 100 rep</span><b>${gold(rc.per100)}</b><small>${per(RECEIPT.favor)} Favor earned with gold + ${per(1)} empty crates</small></div>
-      <div><span class="eyebrow">Cheapest single writ</span><b>${gold(cheapestWrit?.per100)}</b><small>once a day${state.own === "have" ? ", writ you already have" : ", writ bought too"}${cmp ? " · " + cmp : ""}</small></div>
+      <div><span class="eyebrow">Cheapest single writ</span><b>${gold(cheapestWrit?.per100)}</b><small>once per character${state.own === "have" ? ", writ you already have" : ", writ bought too"}${cmp ? " · " + cmp : ""}</small></div>
       <div><span class="eyebrow">Only the empty crates</span><b>${gold(rc.ownPer100)}</b><small>per 100 rep, spending ${per(RECEIPT.favor)} Favor you already have</small></div>
     </div>
     ${missing}
@@ -104,12 +104,13 @@ function render() {
   const book = makeBook(PRICES, state.faction, state.neutral);
   const all = rows(book);
   const other = state.faction === "horde" ? "Alliance" : "Horde";
+  const done = doneWrits(state.faction), open = x => !done.has(x.w.id) && WRIT_LEVEL[x.w.rank] <= charLevel();
   const shown = all.filter(x => x.w.side !== other && (state.rank === "All" || x.w.rank === state.rank) && (state.prof === "All" || x.w.prof === state.prof))
     .sort((a, b) => (a.per100 ?? Infinity) - (b.per100 ?? Infinity));
 
   // envelopes: buy a sealed envelope, get a random writ of that rank, fill it with the cheapest way
   const envHtml = Object.entries(ENVELOPES).map(([rank, id]) => {
-    const pool = all.filter(x => x.w.rank === rank && x.w.side !== other && x.fill);
+    const pool = all.filter(x => x.w.rank === rank && x.w.side !== other && x.fill && !done.has(x.w.id));
     const avgFill = pool.length ? pool.reduce((a, x) => a + x.fill.cost, 0) / pool.length : null;
     const env = minPrice(book, id);
     const tot = env != null && avgFill != null ? env + avgFill : null;
@@ -117,14 +118,14 @@ function render() {
       <b class="env-val">${tot != null ? gold(tot / WRIT_REP[rank] * 100) : "—"}</b></div>`;
   }).join("");
 
-  const best = shown.find(x => x.per100 != null);
-  const cheapestWrit = all.filter(x => x.w.side !== other && x.per100 != null).sort((a, b) => a.per100 - b.per100)[0];
+  const best = shown.find(x => x.per100 != null && open(x));
+  const cheapestWrit = all.filter(x => x.w.side !== other && open(x) && x.per100 != null).sort((a, b) => a.per100 - b.per100)[0];
   const rc = receipt(book);
   $("#pane-favor").innerHTML = favorPane(rc, cheapestWrit);
   const rcHtml = `<div class="alt"><span>Forged Delivery Receipt<small>${RECEIPT.favor} Favor + an empty crate · ${RECEIPT.rep} rep</small></span><b class="env-val">${gold(rc.per100)}</b></div>`;
   $("#hero").innerHTML = best ? `<div class="hero-main"><div class="eyebrow">Cheapest reputation right now</div>
       <div class="hero-val">${gold(best.per100)} <span>per 100 rep</span></div>
-      <div class="hero-what">${esc(ITEMS[best.w.id]?.n || "")} — ${best.fill.how === "craft" ? `craft it (${esc(best.fill.prof)})` : "buy"} ${best.w.qty > 1 ? best.w.qty + " × " : ""}${wh(best.w.item, ITEMS[best.w.item]?.n || best.w.item)} for ${gold(best.total)}, ${best.w.rep} rep</div></div>
+      <div class="hero-what">${esc(ITEMS[best.w.id]?.n || "")} — ${best.fill.how === "craft" ? `craft it (${esc(best.fill.prof)})` : "buy"} ${best.w.qty > 1 ? best.w.qty + " × " : ""}${wh(best.w.item, ITEMS[best.w.item]?.n || best.w.item)} for ${gold(best.total)}, ${best.w.rep} rep${state.own === "have" ? `, if you already hold the writ${minPrice(book, best.w.id) != null ? ` (${gold(minPrice(book, best.w.id))} on the AH)` : ""}` : ""}</div></div>
       <div class="hero-alt"><div class="eyebrow">Or open sealed envelopes · per 100 rep</div>${envHtml}${rcHtml}</div>` : "";
 
   const row = x => {
@@ -133,7 +134,7 @@ function render() {
       : x.fill.how === "craft" ? `<span class="craft">craft</span> ${x.fill.r.reagents.map(([id, q]) => `${q * Math.ceil(w.qty / x.fill.r.qty)} × ${esc(ITEMS[id]?.n || id)}`).join(", ")}`
       : x.fill.how === "vendor" ? "vendor" : `buy · ${listed(book, w.item)} listed`;
     return `<tr>
-      <td class="c-name"><b>${wh(w.id, name)}</b><div class="meta"><span class="tier t-${w.rank.toLowerCase()}">${w.rank}</span> · ${w.prof} · skill ${w.skill} · ${turnIn(w.id) ? esc(turnIn(w.id).zone) : "turn-in unknown"}${w.side ? ` · <span class="side ${w.side.toLowerCase()}">${w.side} only</span>` : ""}</div></td>
+      <td class="c-name"><b>${wh(w.id, name)}</b><div class="meta"><span class="tier t-${w.rank.toLowerCase()}">${w.rank}</span> · ${w.prof} · skill ${w.skill} · ${turnIn(w.id) ? esc(turnIn(w.id).zone) : "turn-in unknown"}${w.side ? ` · <span class="side ${w.side.toLowerCase()}">${w.side} only</span>` : ""}${WRIT_LEVEL[w.rank] > charLevel() ? ` · <span class="neg">needs level ${WRIT_LEVEL[w.rank]}</span>` : ""} · <button class="linkbtn" data-done-writ="${w.id}">${done.has(w.id) ? "not done" : "mark done"}</button></div></td>
       <td class="num c-rep" data-label="Rep">${w.rep}</td>
       <td class="c-fill">${w.qty > 1 ? w.qty + " × " : ""}${wh(w.item, ITEMS[w.item]?.n || w.item)}<div class="meta">${how}</div></td>
       <td class="num c-cost" data-label="Item">${gold(x.fill?.cost)}</td>
@@ -142,13 +143,16 @@ function render() {
     </tr>`;
   };
   // Writs that can't be priced right now (nothing listed to fill them) are folded away behind one row.
-  const priced = shown.filter(x => x.per100 != null), unpriced = shown.filter(x => x.per100 == null);
+  const todo = shown.filter(x => !done.has(x.w.id)), did = shown.filter(x => done.has(x.w.id));
+  const priced = todo.filter(x => x.per100 != null), unpriced = todo.filter(x => x.per100 == null);
   const fold = !unpriced.length ? ""
     : `<tr class="more-row"><td colspan="6"><button class="linkbtn" id="toggleUnpriced" aria-expanded="${showUnpriced}">${showUnpriced ? "Hide" : "Show"} ${unpriced.length} writ${unpriced.length > 1 ? "s" : ""} that can't be priced right now</button></td></tr>`;
-  $("#rows").innerHTML = (priced.map(row).join("") + fold + (showUnpriced ? unpriced.map(row).join("") : ""))
+  const foldDone = !did.length ? ""
+    : `<tr class="more-row"><td colspan="6"><button class="linkbtn" id="toggleDone" aria-expanded="${showDone}">${showDone ? "Hide" : "Show"} ${did.length} writ${did.length > 1 ? "s" : ""} you have done</button></td></tr>`;
+  $("#rows").innerHTML = (priced.map(row).join("") + fold + (showUnpriced ? unpriced.map(row).join("") : "") + foldDone + (showDone ? did.map(row).join("") : ""))
     || `<tr><td colspan="6" class="empty">No writs for this filter.</td></tr>`;
 }
-let showUnpriced = false;
+let showUnpriced = false, showDone = false;
 
 function chips(el, values, key) {
   el.innerHTML = values.map(v => `<button class="chip${v === state[key] ? " on" : ""}" aria-pressed="${v === state[key]}" data-v="${v}">${v}</button>`).join("");
@@ -167,7 +171,9 @@ function bind() {
     i.checked = state.profs.has(i.value);
     i.onchange = () => { i.checked ? state.profs.add(i.value) : state.profs.delete(i.value); store.set("wr:profs", [...state.profs]); render(); };
   });
-  $("#rows").onclick = e => { if (e.target.id === "toggleUnpriced") { showUnpriced = !showUnpriced; render(); $("#toggleUnpriced")?.focus(); } };
+  $("#rows").onclick = e => { if (e.target.id === "toggleUnpriced") { showUnpriced = !showUnpriced; render(); $("#toggleUnpriced")?.focus(); }
+    else if (e.target.id === "toggleDone") { showDone = !showDone; render(); $("#toggleDone")?.focus(); }
+    else if (e.target.dataset.doneWrit) { const id = +e.target.dataset.doneWrit; setDone(state.faction, id, !doneWrits(state.faction).has(id)); render(); } };
   const tabs = [...document.querySelectorAll("[data-tab]")];
   const showTab = t => {
     state.tab = t; store.set("wr:tab", t);

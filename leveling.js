@@ -924,6 +924,7 @@ function learnTag(st) {
 function gateText(st) {
   const r = st.r;
   if (r.spec) return { short: `${specName(r.spec)} only`.toUpperCase(), long: `Needs the ${specName(r.spec)} specialization, learned from a quest chain` };
+  if (r.teach) return { short: "SPECIAL TRAINER", long: `Ordinary trainers don't teach it: ${teachText(r)}` };
   if (r.source === "item" && st.pattern?.how === "quest") return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
@@ -938,10 +939,13 @@ function patTag(st) {
   const lim = st.pattern?.how === "vendor" && st.patPaid ? stockNote(ITEMS[patItem(r)]) : "";
   return ` <span class="tag pat" title="${esc(patternText(r, st.pattern).replace(/<[^>]+>/g, ""))}">${price}</span>${lim ? ` <span class="tag gate" title="${esc(lim)} (Classic vendor data)">limited stock</span>` : ""}`;
 }
+// Recipes only one NPC per faction teaches (recipe.teach, TEACHERS in scripts/client-extras.mjs).
+const teachText = r => (t => `${t.npc} (${t.at}) does, after the quest ${t.quest}`)(r.teach[state.faction]);
 function learnText(st) {
   const r = st.r, at = r.learn;
   if (r.source === "auto") return "Known from the start (every character has it)";
   if (r.spec && r.source === "trainer") return `From a ${esc(specName(r.spec))} trainer at skill ${at}: you need the ${esc(specName(r.spec))} specialization (a quest chain) first${r.train ? `, costs ${gold(r.train)}` : ""}`;
+  if (r.teach) return `At skill ${at}${r.train ? ` for ${gold(r.train)}` : ""}, but not from ordinary trainers: ${esc(teachText(r))}`;
   if (r.source === "trainer") return `From your ${esc(r.prof || state.prof)} trainer at skill ${at}${r.train ? `, costs ${gold(r.train)}` : ", fee not in our data"}${st.patPaid ? " (paid on this step)" : r.train ? " (learned on an earlier step)" : ""}`;
   if (r.source === "item") return `${patternText(r, st.pattern)}; usable from skill ${at}`;
   return `Learn at skill ${at}`;
@@ -1169,6 +1173,9 @@ function render() {
   $("#stepsTable").classList.toggle("with-vendor", showVend);
   const cols = showVend ? 6 : 5;
   const trained = new Set();
+  // Special trainers want a quest first: say so one step ahead, so nobody gets stuck at the skill itself.
+  const teachAt = new Map(), taught = new Set();
+  p.steps.forEach((st, i) => { if (st.r.teach && !taught.size) { taught.add(st.r.id); teachAt.set(p.steps[Math.max(0, i - 1)], st); } });
   $("#steps").innerHTML = p.steps.map(st => {
     const r = st.r, key = `${r.id}@${st.from}`, open = OPEN_STEPS.has(key);
     // "Train the next rank" row before the first step past each rank cap
@@ -1179,6 +1186,9 @@ function render() {
       train += `<tr class="train"><td class="num rng">${k.cap}</td><td class="c-craft" colspan="${cols - 1}"><b>Train ${k.name} ${esc(prof.name)}</b> before skill ${k.cap}
         <span class="meta">needs skill ${k.skill}${rankLevel(prof.name, k) ? ` and level ${rankLevel(prof.name, k)}` : ", any level"} · ${esc(trainerFor(prof.name, k.name))}${(f => !f ? "" : f.book ? ` · costs ${gold(f.fee)}` : f.fee ? ` · fee ${gold(f.fee)}` : " · quest: its items and time are not in the costs")(p.feeOf(k.name))}</span></td></tr>`;
     }
+    const next = teachAt.get(st);
+    if (next) train += `<tr class="train"><td class="num rng">${next.from}</td><td class="c-craft" colspan="${cols - 1}"><b>Do the quest for ${esc(next.r.name)}</b> before skill ${next.from}
+        <span class="meta">${esc((t => `${t.quest}. Then ${t.npc}, ${t.at}, teaches it; ordinary trainers don't`)(next.r.teach[state.faction]))}</span></td></tr>`;
     const reag = r.reagents.map(([id, q]) => { const x = st.paid?.get(id); return `${q} × ${wh(id, ITEMS[id]?.n || id)}${x?.n ? ` <span class="each">${gold(Math.round(x.g / x.n))}</span>` : ""}`; }).join(", ");
     const pattern = r.source === "item" ? patternText(r, st.pattern) : "";
     // tools: what this step needs, and which ones the route gets right here (first time they're needed)

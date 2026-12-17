@@ -132,6 +132,8 @@ paths:
   unless `specOk()` (default none). Steps with a spec recipe or a free quest pattern get a red `.tag.gate` (`gateText()`:
   "⚠ ARMORSMITH ONLY" / "⚠ QUEST"). Money making only tags them (`gateTag()` in money.js). `scripts/client-extras.mjs` writes `tools`
   and `src` without Blizzard credentials (`node scripts/client-extras.mjs`); `build-recipes.mjs` runs it too.
+- **Special trainers:** `recipe.teach` = `{horde, alliance: {npc, at, quest}}` for recipes ordinary trainers don't teach (the
+  Discolored potions). They stay in the default route with a red "⚠ SPECIAL TRAINER" tag; `learnText()` says who, where and which quest.
 - **Learn skill:** trainer recipes use Classic's learn skill shifted by how far Forever moved the
   yellow threshold (`scripts/learn-levels.mjs`, also used by `build-recipes.mjs`). Run
   `node scripts/learn-levels.mjs` to re-apply it to `recipes.json` without Blizzard credentials.

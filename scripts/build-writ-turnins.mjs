@@ -1,6 +1,6 @@
 // Builds data/writ-turnins.json: where each Craftsman's Writ is handed in, plus the travel network
 // (flight paths, boats, zeppelins, zone borders) the daily route planner (writ-route.js) uses.
-//   node scripts/build-writ-turnins.mjs [--build 1.60.1.71139] [--cache .cache/writ-turnins]
+//   node scripts/build-writ-turnins.mjs [--build 1.60.1.71427] [--cache .cache/writ-turnins]
 // Sources:
 //  - turn-ins "fc": foreverchanges.pro quest pages (NPC, zone, coordinates seen in game by its addon's users)
 //  - turn-ins "ch": GAPS below, for quests whose page has no turn-in yet: NPC and coordinates as listed by the
@@ -13,7 +13,7 @@ import path from "node:path";
 import { WRITS } from "../data/writs.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
-const BUILD = arg("build", "1.60.1.71139"), CACHE = arg("cache", ".cache/writ-turnins");
+const BUILD = arg("build", "1.60.1.71427"), CACHE = arg("cache", ".cache/writ-turnins");
 const root = path.resolve(import.meta.dirname, "..");
 fs.mkdirSync(CACHE, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

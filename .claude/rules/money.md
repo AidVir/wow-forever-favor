@@ -20,6 +20,9 @@ demand models (`leveling.js` still has its own copies and could switch to them).
 - **Reagent cost:** walks the order book for a whole day's crafts; crafts intermediates when cheaper;
   "I gather my own" values reagents at what selling them would get: AH net up to `sellModel` demand, vendor
   for the rest (`ctx.own(id, qty)`), or 0. Crafts/day are capped by AH reagent supply.
+- **Craft time:** `secs` = `recipe.t` + `t` of every part crafted for it (`craftSecs`), charged at `state.hourValue` (`lv:hourValue`, shared
+  with leveling and writs, default 10g). `profit` / `daily` are after time, `gain` / `perHour` before it. `acquire()` weighs the time too
+  (`ctx.timeCost`) when choosing buy or craft. `CRAFT_HOURS` (8) caps crafts per day, flag `slow craft`.
 - **Demand:** sales/day × share; share shrinks above 2 days of supply, flagged oversupplied above 3.
   Before 6 h of history: a quarter of listed units per day, marked `guess`.
 - **Flags:** `risk` (few sales, one listing, price spike >1.5×) hides the row unless "Show unreliable

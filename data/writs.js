@@ -1,11 +1,13 @@
 // Craftsman's Writs (WoW Forever). Each writ starts a quest: deliver the item to an NPC for
 // Azeroth Commerce Authority (Alliance) / Durotar Supply and Logistics (Horde) reputation.
 // Writs drop from Sealed Journeyman's / Expert's / Artisan's Writ envelopes (world drops, level 10+)
-// and are tradeable. Each specific writ can be completed once per day.
-// Data: live client build 1.60.1.70862 via foreverchanges.pro/quests/crafting, Wowhead Forever quest pages.
+// and are tradeable. Since the December 8, 2026 hotfix each writ is a one-time quest per character (was daily), with
+// higher reputation; Expert writs need level 20 and Artisan writs level 35 (WRIT_LEVEL).
+// Data: live client build 1.60.1.70862 (writ items rechecked in 1.60.1.71427) via foreverchanges.pro/quests/crafting, Wowhead Forever quest pages.
 // Writ item ID = quest ID + 169800 (Ogre Strength: quest 94004 -> item 264011).
 
-export const WRIT_REP = { Journeyman: 75, Expert: 125, Artisan: 200 };
+export const WRIT_REP = { Journeyman: 175, Expert: 225, Artisan: 300 }; // Blizzard hotfix notes, December 8, 2026
+export const WRIT_LEVEL = { Journeyman: 10, Expert: 20, Artisan: 35 };
 export const ENVELOPES = { Journeyman: 262888, Expert: 262889, Artisan: 262890 };
 
 // Forged Delivery Receipt: bought with Merchant's Favor from the forger at the faction camp, used on an empty

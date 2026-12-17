@@ -19,7 +19,7 @@ import { writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { parseCsv } from "./learn-levels.mjs";
 
-const BUILD = "1.60.1.70862";
+const BUILD = "1.60.1.71427";
 const DB = "https://raw.githubusercontent.com/cmangos/classic-db/master/Full_DB/ClassicDB_1_12_1_z2815.sql.gz";
 const WCI = "https://raw.githubusercontent.com/nexus-devs/wow-classic-items/master/data/json/data.json";
 

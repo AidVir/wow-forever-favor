@@ -26,8 +26,10 @@ paths:
   from the same plan. It plans the Favor still needed: goal (a `REWARDS` entry or a custom amount) minus "Favor I have".
   `REWARDS` costs come from guides (docs/IDEAS.md #3); the note under the controls lists each reward's other gates.
 - **Craftsman's Writs:**
-  - Reputation by rank: Journeyman 75, Expert 125, Artisan 200.
-  - Writs are tradeable, give no Favor, and each one can be completed once per day.
+  - Reputation by rank: Journeyman 175, Expert 225, Artisan 300 (hotfix 2026-12-08). Expert needs level 20, Artisan 35.
+  - Writs are tradeable, give no Favor, and each one is a one-time quest per character (daily until 2026-12-08).
+  - One-time quests: Shipping Label (2,000 rep, 50 Favor), then You're Hired! (3 crates: 3,000 rep, 25 Favor), then
+    Special Deliveries (3 writs: 4,000 rep, 30 Favor).
   - Item ids are 264011–264160.
   - Sealed envelopes are 262888/262889/262890.
 - **Forged Delivery Receipt** (beta, one guide): 15 Favor at Friendly from the camp forger (Kurvelk Shadowhoof /

@@ -136,25 +136,27 @@ export async function copyToClipboard(text) {
 // can(recipe) -> bool, own?(itemId, qty) -> unit cost or null (reagents you gather yourself) }.
 // Returns { cost, plan: [[kind, id, qty]] } with kind "ah" | "vendor" | "craft" (id = recipe id) | "own",
 // or null when the item can't be had.
+// ctx.timeCost(r) (optional) = what the time of one craft of r is worth: it counts when choosing between buying and
+// crafting (cmp), never in the gold cost.
 export function acquire(ctx, id, qty, depth = 0) {
   const own = ctx.own?.(id, qty);
-  if (own != null) return { cost: own * qty, plan: [["own", id, qty]] };
+  if (own != null) return { cost: own * qty, cmp: own * qty, plan: [["own", id, qty]] };
   const it = ctx.items[id];
   let best = null;
   const ah = buyCost(ctx.book, id, qty);
-  if (ah != null) best = { cost: ah, plan: [["ah", id, qty]] };
-  if (it?.v != null && (!best || it.v * qty < best.cost)) best = { cost: it.v * qty, plan: [["vendor", id, qty]] };
+  if (ah != null) best = { cost: ah, cmp: ah, plan: [["ah", id, qty]] };
+  if (it?.v != null && (!best || it.v * qty < best.cost)) best = { cost: it.v * qty, cmp: it.v * qty, plan: [["vendor", id, qty]] };
   if (depth < 2) {
     for (const r of ctx.makers.get(id) || []) {
       if (!ctx.can(r)) continue;
       const crafts = Math.ceil(qty / r.qty);
-      let cost = 0, plan = [["craft", r.id, crafts]];
+      let cost = 0, cmp = (ctx.timeCost?.(r) || 0) * crafts, plan = [["craft", r.id, crafts]];
       for (const [rid, rq] of r.reagents) {
         const a = acquire(ctx, rid, rq * crafts, depth + 1);
         if (!a) { cost = null; break; }
-        cost += a.cost; plan = plan.concat(a.plan);
+        cost += a.cost; cmp += a.cmp; plan = plan.concat(a.plan);
       }
-      if (cost != null && (!best || cost < best.cost)) best = { cost, plan };
+      if (cost != null && (!best || cmp < best.cmp)) best = { cost, cmp, plan };
     }
   }
   return best;

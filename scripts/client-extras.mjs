@@ -11,6 +11,9 @@
 //
 //  - Trainer costs: data/trainer.json (Wowhead Forever trainer data) gives each trainer recipe's cost and
 //    the skill Forever's trainers teach it at, plus the fee for each rank (Apprentice..Artisan).
+//  - Trainer recipes Classic data doesn't know are added from the client tables (addTrainerRecipes), recipes no Forever
+//    trainer teaches lose their "trainer" source (fixUntrained), and recipe.teach names a special trainer (TEACHERS).
+//  - Craft time: recipe.t = seconds per craft, the spell's cast time (SpellMisc -> SpellCastTimes).
 //  - Specializations: data/specs.json (Wowhead Forever) says which recipes need Armorsmith, Gnomish Engineer,
 //    Tribal Leatherworking etc.: recipe.spec = the specialization's spell id, rec.specs = their names.
 //
@@ -72,6 +75,7 @@ export const FIRST_AID = {
   1259349: { item: 255730, src: { k: "drop", from: "Scarlet Trainee (level 30, about 5%)" } }, // Surgical Tourniquet
 };
 const FA_CAT = n => /Potion/.test(n) ? "Healing Potions" : /Poultice/.test(n) ? "Poultices" : /Tourniquet/.test(n) ? "Tourniquets" : /Venom/.test(n) ? "Curatives" : "Bandages";
+const loadTrainer = () => JSON.parse(readFileSync(new URL("../data/trainer.json", import.meta.url), "utf8"));
 const QUALITY = ["P", "C", "U", "R", "E", "L"];
 export function applyFirstAid(rec, { sla, sparse, spellNames, spellEffects, spellReagents, focus = new Map(), wci = [] }) {
   const p = rec.professions.find(x => x.name === "First Aid"); if (!p || !spellNames) return 0;
@@ -120,6 +124,69 @@ export function applyFirstAid(rec, { sla, sparse, spellNames, spellEffects, spel
   return n;
 }
 
+// Trainer recipes taught only by one special NPC per faction, not by ordinary trainers: recipe.teach. Wowhead Forever
+// "taught by" lists and player comments, read 2026-12-17 (Horde quest chain from the comments; Alliance quest from warcraft.wiki.gg).
+const DISCOLORED = {
+  horde: { npc: "Apothecary Renferrel", at: "the Sepulcher, Silverpine Forest", quest: "Wild Hearts, then Wild Eyes (starts at Rane Yorick, Silverpine Forest, level 10)" },
+  alliance: { npc: "Odd Child", at: "the barn in Moonbrook, Westfall", quest: "My First Real Potion (same NPC, level 10)" },
+};
+export const TEACHERS = Object.fromEntries([4508, 1244645, 1244646, 1244647, 1244648, 1231583].map(spell => [spell, DISCOLORED]));
+
+// Forever recipes trainers teach (data/trainer.json) that the Blizzard-API build left out because Classic data doesn't know
+// them: made from the client tables. Cooldown crafts (10+ min) and recipes without skill colours stay out, as in the build.
+export function addTrainerRecipes(rec, { sla, sparse, spellNames, spellEffects, spellReagents, cooldowns = new Map(), focus = new Map(), wci }, trainer = loadTrainer()) {
+  const sparseById = new Map(sparse.map(r => [Number(r.ID), r])), wciById = new Map(wci.map(i => [i.itemId, i]));
+  const name = new Map(spellNames.map(r => [Number(r.ID), r.Name_lang]));
+  const made = new Map(spellEffects.filter(e => Number(e.Effect) === 24).map(e => [Number(e.SpellID), e]));
+  const reag = new Map(spellReagents.map(r => [Number(r.SpellID), r]));
+  const slaById = new Map(sla.map(r => [Number(r.ID), r]));
+  const addItem = id => {
+    if (rec.items[id]) return;
+    const s = sparseById.get(id), w = wciById.get(id);
+    rec.items[id] = { n: s?.Display_lang || w?.name || `Item ${id}`, q: QUALITY[Number(s?.OverallQualityID)] || "C", s: Number(s?.SellPrice) || 0 };
+    if (w?.vendorPrice) rec.items[id].v = w.vendorPrice;
+  };
+  const added = [];
+  for (const p of rec.professions) {
+    const taught = new Set((trainer.professions[p.name] || []).filter(x => !x[3]).map(x => x[0])), have = new Set(p.recipes.map(r => r.id));
+    const catOf = new Map(p.recipes.map(r => [slaById.get(r.id)?.TradeSkillCategoryID, r.cat]));
+    for (const s of sla) {
+      const spell = Number(s.Spell), id = Number(s.ID), yellow = Number(s.TrivialSkillLineRankLow), grey = Number(s.TrivialSkillLineRankHigh);
+      if (Number(s.SkillLine) !== p.id || !taught.has(spell) || have.has(id) || !grey || (cooldowns.get(spell) || 0) >= 600000) continue;
+      const e = made.get(spell), c = reag.get(spell); if (!e || !c) continue;
+      const item = Number(e.EffectItemType);
+      const reagents = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => Number(c[`Reagent_${i}`])).map(i => [Number(c[`Reagent_${i}`]), Number(c[`ReagentCount_${i}`])]);
+      const r = { id, name: name.get(spell), cat: catOf.get(s.TradeSkillCategoryID) || "", item, qty: Math.max(1, Math.round(Number(e.EffectBasePointsF) || 1)), reagents,
+        learn: yellow, yellow, green: Math.floor((yellow + grey) / 2), grey, ups: Number(s.NumSkillUps) || 1, source: "trainer", recipeItems: [] };
+      if (!wciById.has(item)) r.isNew = 1;
+      if (focus.get(spell)) r.needs = focus.get(spell);
+      p.recipes.push(r); addItem(item); reagents.forEach(([i]) => addItem(i));
+      added.push(r.name);
+    }
+  }
+  return added;
+}
+
+// The build calls a recipe trainer-taught when Classic data knows no teaching item. If no Forever trainer teaches it
+// (Wowhead), it comes from a drop, vendor or quest instead. First Aid's top bandages come from the Triage quest NPCs.
+export function fixUntrained(rec, { sla, sparse, wci }, trainer = loadTrainer()) {
+  const spellOf = new Map(sla.map(r => [Number(r.ID), Number(r.Spell)])), bond = new Map(sparse.map(r => [Number(r.ID), Number(r.Bonding)]));
+  let n = 0;
+  for (const p of rec.professions) {
+    if (p.name === "First Aid" || !trainer.professions[p.name]) continue;
+    const taught = new Set(trainer.professions[p.name].map(x => x[0]));
+    for (const r of p.recipes) {
+      if (r.source !== "trainer" || taught.has(spellOf.get(r.id))) continue;
+      r.source = "item"; delete r.train;
+      r.recipeItems = wci.filter(i => PATTERN.test(i.name) && i.name.replace(PATTERN, "").toLowerCase() === r.name.toLowerCase() && bond.has(i.itemId) && bond.get(i.itemId) !== 1).map(i => i.itemId);
+      for (const id of r.recipeItems) { const w = wci.find(i => i.itemId === id); rec.items[id] ||= { n: w.name, q: "C", s: w.sellPrice || 0, ...(w.vendorPrice ? { v: w.vendorPrice } : {}) }; }
+      n++;
+    }
+  }
+  return n;
+}
+const PATTERN = /^(Recipe|Pattern|Plans|Schematic|Formula|Manual|Design): /;
+
 // Limited-stock vendor patterns (data/vendor-limits.json, scripts/build-vendor-limits.mjs): items[id].lim = [count, restock s].
 export function applyVendorLimits(rec, limits = JSON.parse(readFileSync(new URL("../data/vendor-limits.json", import.meta.url), "utf8"))) {
   let n = 0;
@@ -138,12 +205,41 @@ export function applyRandom(rec, wci) {
 }
 
 // Blizzard hotfixes that are not in the client tables (worldofwarcraft.blizzard.com/en-us/news/24315281), by recipe id.
-// `swap` = [old reagent, new reagent]; `qty` = [reagent, new count]; `set` = other fields. Safe to apply twice.
+// `swap` = [old reagent, new reagent]; `qty` = [reagent, new count, reagent, new count ...]; `set` = other fields. Safe to apply twice.
 export const HOTFIXES = {
   56881: { swap: [10284, 2678], qty: [6889, 1] }, // Skywall Souffle, Dec 1: Mild Spices (was Simple Flour), one Small Egg
   56882: { swap: [10284, 2678] }, // Pincer Bites, Dec 1: Mild Spices (was Simple Flour)
   56756: { swap: [2570, 2589] }, // SAF-T Tabs, Dec 1: Linen Cloth (was Linen Cloak)
   56758: { swap: [2570, 2589] }, // SAF-T Copper Bomb, Dec 1: Linen Cloth (was Linen Cloak)
+  // Dec 8: sold again by these vendors; the pattern now binds on pickup. Price = the client's BuyPrice.
+  10774: { set: { src: { k: "vendor", npc: "Leonard Porter (Western Plaguelands, Alliance) or Werg Thickblade (Tirisfal Glades, Horde)", cost: 16000, faction: "Both", item: 15741 } } }, // Stormshroud Pants
+  // Dec 11, Alchemy: fewer herbs, and Crystal Vial instead of Imbued Vial
+  9978: { qty: [8846, 20, 13423, 6] }, // Flask of the Titans
+  9979: { qty: [13463, 20, 13467, 6] }, // Flask of Distilled Wisdom
+  9980: { qty: [13463, 20, 13465, 6] }, // Flask of Supreme Power
+  9981: { qty: [13467, 20, 13465, 6] }, // Flask of Chromatic Resistance
+  54548: { qty: [8839, 2, 8836, 1] }, // Greater Mageblood Elixir
+  54536: { qty: [8838, 2] }, // Elixir of the Phalanx
+  54557: { qty: [8846, 2] }, // Elixir of Ferocity
+  54535: { qty: [8846, 1] }, // Elixir of Cunning
+  54558: { qty: [8846, 2] }, // Elixir of the Grizzly
+  54555: { qty: [13463, 2] }, // Elixir of the Whale
+  54545: { swap: [18256, 8925], qty: [13463, 3] }, // Elixir of Sages
+  54544: { swap: [18256, 8925], qty: [13463, 3] }, // Elixir of the Owl
+  6017: { qty: [8845, 2] }, // Elixir of Shadow Power
+  9954: { qty: [13463, 2] }, // Greater Arcane Elixir
+  54550: { qty: [13464, 3, 8838, 1] }, // Elixir of Nature Power
+  54543: { qty: [13463, 1] }, // Elixir of Wicked Regeneration
+  54554: { qty: [8836, 2] }, // Elixir of Greater Spirit
+  54540: { qty: [8836, 2] }, // Greater Cleric's Elixir
+  54542: { qty: [8838, 3] }, // Elixir of Greater Fortitude
+  54190: { qty: [8846, 1] }, // Distilled Firewater
+  9961: { qty: [13463, 2, 13467, 1] }, // Major Mana Potion
+  9938: { qty: [8838, 1, 8839, 1] }, // Superior Mana Potion
+  9937: { qty: [8846, 2] }, // Mighty Rage Potion
+  54672: { swap: [18256, 8925], qty: [13463, 2] }, // Major Mender's Potion
+  54666: { swap: [18256, 8925], qty: [13466, 2] }, // Major Frenzy Potion
+  54660: { swap: [18256, 8925] }, // Major Spellblasting Potion
   5327: { set: { source: "item", recipeItems: [], src: { k: "quest", quest: "The Old Ways", faction: "Horde" } } }, // Orcish War Leggings, Nov 17: recipe item from the quest
 };
 export function applyHotfixes(rec) {
@@ -151,7 +247,7 @@ export function applyHotfixes(rec) {
   for (const p of rec.professions) for (const r of p.recipes) {
     const h = HOTFIXES[r.id]; if (!h) continue;
     if (h.swap) r.reagents = r.reagents.map(([id, q]) => [id === h.swap[0] ? h.swap[1] : id, q]);
-    if (h.qty) r.reagents = r.reagents.map(([id, q]) => [id, id === h.qty[0] ? h.qty[1] : q]);
+    if (h.qty) r.reagents = r.reagents.map(([id, q]) => { const i = h.qty.findIndex((x, k) => k % 2 === 0 && x === id); return [id, i < 0 ? q : h.qty[i + 1]]; });
     Object.assign(r, h.set);
     n++;
   }
@@ -168,12 +264,14 @@ const wago = async (table, build) => {
 };
 
 export async function loadTables(build, wci = null) {
-  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
-    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject"].map(t => wago(t, build)));
+  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj, cds, misc, castTimes] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
+    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject", "SpellCooldowns", "SpellMisc", "SpellCastTimes"].map(t => wago(t, build)));
   wci ||= await (await fetch("https://raw.githubusercontent.com/nexus-devs/wow-classic-items/master/data/json/data.json")).json();
   const focusName = new Map(focusObj.map(r => [Number(r.ID), r.Name_lang]));
   const focus = new Map(casting.filter(r => Number(r.RequiresSpellFocus)).map(r => [Number(r.SpellID), focusName.get(Number(r.RequiresSpellFocus))]));
-  return { sla, totems, cats, sparse, skills, wci, spellNames, spellEffects, spellReagents, focus };
+  return { sla, totems, cats, sparse, skills, wci, spellNames, spellEffects, spellReagents, focus,
+    castSecs: (base => new Map(misc.filter(r => r.DifficultyID === "0").map(r => [Number(r.SpellID), base.get(r.CastingTimeIndex) / 1000])))(new Map(castTimes.map(r => [r.ID, Number(r.Base)]))),
+    cooldowns: new Map(cds.map(r => [Number(r.SpellID), Math.max(Number(r.CategoryRecoveryTime) || 0, Number(r.RecoveryTime) || 0)])) };
 }
 
 export function addExtras(rec, tables) {
@@ -204,9 +302,12 @@ export function addExtras(rec, tables) {
     if (VENDOR_TOOLS.has(id)) rec.items[id].v = Number(s.BuyPrice) || rec.items[id].v;
   };
 
+  const added = addTrainerRecipes(rec, tables), untrained = fixUntrained(rec, tables);
   let withTools = 0, withSource = 0;
   for (const p of rec.professions) for (const r of p.recipes) {
-    delete r.tools; delete r.src;
+    delete r.tools; delete r.src; delete r.teach; delete r.t;
+    const secs = tables.castSecs?.get(spellOf.get(r.id)); if (secs > 0) r.t = secs; // seconds one craft takes
+    if (TEACHERS[spellOf.get(r.id)]) r.teach = TEACHERS[spellOf.get(r.id)];
     // --- tools ---
     const t = totemBySpell.get(spellOf.get(r.id));
     if (t) {
@@ -252,7 +353,7 @@ export function addExtras(rec, tables) {
   applyRandom(rec, wci);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
-  return { withTools, withSource, trained, hotfixed, specs, firstAid };
+  return { withTools, withSource, trained, hotfixed, specs, firstAid, added, untrained };
 }
 
 // recipe.spec = the specialization spell a recipe needs (data/specs.json), and rec.specs = their names.
@@ -271,7 +372,7 @@ export function applySpecs(rec, sla, specs = JSON.parse(readFileSync(new URL("..
 // A pattern's quests are faction-only when every quest giving it is for the same faction.
 export const questFaction = qs => { const f = [...new Set((qs || []).map(q => q.faction || "Both"))]; return f.length === 1 ? f[0] : "Both"; };
 
-export function applyTrainer(rec, sla, trainer = JSON.parse(readFileSync(new URL("../data/trainer.json", import.meta.url), "utf8"))) {
+export function applyTrainer(rec, sla, trainer = loadTrainer()) {
   const bySpell = new Map(); // spell id -> recipe ids
   const slaById = new Map(sla.map(r => [Number(r.ID), r]));
   for (const r of sla) { const sp = Number(r.Spell); (bySpell.get(sp) || bySpell.set(sp, []).get(sp)).push(Number(r.ID)); }

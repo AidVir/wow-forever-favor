@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css?v=cc9eb510">
 <link rel="stylesheet" href="money.css?v=44f7efc3">
 <!-- stamp: written by scripts/stamp.mjs, don't edit -->
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=85f71faa","./common.js":"./common.js?v=5682e622","./data/crates.js":"./data/crates.js?v=752bfb40","./data/fishing.json":"./data/fishing.json?v=2cf3d4fd","./data/recipes.json":"./data/recipes.json?v=f813c5cd","./data/writ-turnins.json":"./data/writ-turnins.json?v=ff05c5f6","./data/writs.js":"./data/writs.js?v=d769eae2","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=eb09d98e","./money.js":"./money.js?v=c6dbfbc4","./writ-route.js":"./writ-route.js?v=d8d6b7b1","./writs.js":"./writs.js?v=7ad91561"}}</script>
+<script type="importmap">{"imports":{"./app.js":"./app.js?v=85f71faa","./common.js":"./common.js?v=913a727d","./data/crates.js":"./data/crates.js?v=c75f222b","./data/fishing.json":"./data/fishing.json?v=086c4965","./data/recipes.json":"./data/recipes.json?v=9bed02b5","./data/writ-turnins.json":"./data/writ-turnins.json?v=c2bec818","./data/writs.js":"./data/writs.js?v=5fc1833a","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=7f34c3b6","./money.js":"./money.js?v=e77ae97a","./writ-route.js":"./writ-route.js?v=3841428f","./writs.js":"./writs.js?v=878c6351"}}</script>
 <!-- /stamp -->
 </head>
 <body>
@@ -53,6 +53,7 @@
         <label for="sort">Rank by</label>
         <select id="sort">
           <option value="daily">Daily profit (sustainable)</option>
+          <option value="hour">Gold per hour of crafting</option>
           <option value="craft">Profit per craft</option>
           <option value="margin">Margin %</option>
         </select>
@@ -67,8 +68,9 @@
           <option value="1">100% (only seller)</option>
         </select>
       </div>
+      <div class="ctl ctl-num"><label for="hourval">An hour is worth (gold)</label><input id="hourval" type="number" min="0" max="1000" step="1" value="10" aria-describedby="share-help"></div>
     </div>
-    <p class="hint" id="share-help">Your share: how much of each item's daily sales you expect to win against other sellers.</p>
+    <p class="hint" id="share-help">Your share: how much of each item's daily sales you expect to win against other sellers. An hour: crafting time counts as a cost at this rate, parts you make yourself included; 0 ignores time.</p>
     <details class="more" data-remember="mm-more">
       <summary>More options <small>gathering · recipes · filters</small></summary>
       <div class="opt-group">
@@ -106,7 +108,6 @@
               <option value="all">Trainer + every pattern (I already own them)</option>
             </select>
           </div>
-          <div class="ctl ctl-num"><label for="time">Time per craft (silver)</label><input id="time" type="number" min="0" step="1" value="0"></div>
           <div class="ctl">
             <span class="lbl">Stations</span>
             <label class="chk"><input id="rare" type="checkbox"> I can use rare ones (Black Anvil, Moonwell…)</label>
@@ -139,10 +140,11 @@
           <th>Craft · tap for details</th>
           <th class="num" title="What one unit nets you after a falling price, the AH cut and expected lost deposits (or vendor price, if better). The small line is today's price before those">You get each</th>
           <th class="num" title="Reagents for one craft, bought at the depth needed for a day's crafts">Cost / craft</th>
-          <th class="num">Profit / craft</th>
+          <th class="num" title="After your crafting time, at what an hour is worth to you">Profit / craft</th>
           <th class="num" title="Units taken off your faction's AH per day (bought or cancelled) · units listed now · days of supply">Market</th>
           <th class="num" title="Units you can expect to sell per day at your share">You sell / day</th>
-          <th class="num">Profit / day</th>
+          <th class="num" title="Gold you gain per hour of crafting, before counting your time, and how long one craft takes with the parts you make for it">Gold / hour</th>
+          <th class="num" title="After your crafting time, at what an hour is worth to you">Profit / day</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -222,13 +224,14 @@
     <p><b>Own gathered reagents.</b> If you tick a category under <i>I gather my own</i>, those reagents cost what you would get by selling them instead: the AH price (after the cut) for as many as the market buys a day at your share, the vendor price for the rest. So a day's worth of a common fish or herb is mostly worth its vendor price, because the AH can't absorb that many raw. That is the honest cost: farming isn't free, and crafting only pays if it beats selling the raw materials. You can switch this to <i>nothing</i> to see the profit including your farming time.</p>
     <p><b>Faction patterns.</b> A pattern sold by a vendor or given by a quest only for the other faction is counted only when someone has listed it on your AH (at that price); otherwise the craft is hidden.</p>
     <p><b>Limited stock.</b> Some vendors sell a pattern one or two at a time and restock it after an hour or more; the pattern line says so (from Classic vendor data, Forever may differ).</p>
-    <p><b>Profit per craft</b> = sell price × units made − reagent cost − your time value per craft. <b>Margin</b> = profit ÷ reagent cost.</p>
+    <p><b>Profit per craft</b> = sell price × units made − reagent cost − your crafting time × what an hour is worth. <b>Margin</b> = profit ÷ reagent cost.</p>
+    <p><b>Crafting time.</b> Each recipe's cast time from the game client (3 seconds to a minute), plus the cast times of the parts you make for it, such as a fuse, powder or bar. A part is crafted instead of bought only when that is cheaper with your time counted. <b>Gold per hour</b> = gold gained per craft ÷ that time, before your time is charged. Crafts per day are capped at 8 hours of crafting (<i>slow craft</i>). Walking to a station, placing a camp and mailing aren't counted.</p>
     <p><b>Per day off the AH.</b> Blizzard's API never says what sold. The bot counts listings that vanished between hourly snapshots before they could expire: those were bought or cancelled by their seller, and the two look the same. So the figure is an upper limit on real sales; sellers who cancel and relist to undercut make it higher. It is used as demand. <b>Days of supply</b> = units listed ÷ units off the AH per day. With more than 2 days of supply on the AH your share shrinks in proportion (others are ahead of you in the queue); above 3 days the market is flagged <i>oversupplied</i>.</p>
     <p><b>You sell per day</b> = sales per day × your share. <b>Profit per day</b> = profit per craft × crafts you can sell per day. This is what the list is ranked by: a big margin on something that sells once a week is worth less than a small one that sells fifty times a day.</p>
     <p><b>Before 6 hours of sales history</b> there is no measured rate yet, so demand is guessed as a quarter of the units listed now, per day. Those rows are marked <i>guess</i>.</p>
     <h3>Fishing</h3>
     <p>Tick <i>Fishing</i> under your professions to rank fishing spots. A cast catches something with chance (your skill + pole + lure − the spot's base skill + 5)%; nothing bites below the base skill, and nothing gets away from base + 95. Each spot catches its own mix of fish (Classic server tables, which WoW Forever's zone thresholds match), averaged over day and night; Winter Squid or Summer Bass depend on the season. For each spot the best lure is picked: it counts only when the extra catches pay for it. Spots that catch exactly the same fish at the same skill are one row ("or N more"), so you can fish whichever is most convenient.</p>
-    <p>Each fish goes to its best outlet first: the AH up to your share of its measured daily sales (after the cut, a falling price and a lost deposit, as for crafts), then cooked into a dish you can make and sold on the AH up to the dish's demand or vendored (minus the dish's other reagents and your time value per craft), then the vendor. With <i>Cook everything I can</i> every fish you have a recipe for is cooked first (the dish on the AH up to its demand, the rest of the dishes at the vendor), even when the raw fish would sell for more; each spot's details compare the three choices. Tick <i>Fish</i> under <i>I gather my own</i> to have the craft list cook your own fish, valued at what selling them raw would pay. Schools (pools), Forever's fishing camp objects and travel time aren't modelled.</p>
+    <p>Each fish goes to its best outlet first: the AH up to your share of its measured daily sales (after the cut, a falling price and a lost deposit, as for crafts), then cooked into a dish you can make and sold on the AH up to the dish's demand or vendored (minus the dish's other reagents and your cooking time), then the vendor. With <i>Cook everything I can</i> every fish you have a recipe for is cooked first (the dish on the AH up to its demand, the rest of the dishes at the vendor), even when the raw fish would sell for more; each spot's details compare the three choices. Tick <i>Fish</i> under <i>I gather my own</i> to have the craft list cook your own fish, valued at what selling them raw would pay. Schools (pools), Forever's fishing camp objects and travel time aren't modelled.</p>
     <h3>Reliability flags</h3>
     <p><i>few sales</i> (fewer units sold than your minimum), <i>one listing</i> (the price rests on one listing and nothing sold) and <i>price spike</i> (the recent price is over 1.5× the earlier average, which can mean manipulation) are hidden unless you tick <i>Show unreliable markets</i>. <i>thin reagents</i> (a day's reagents cost 15%+ more than the top listings), <i>oversupplied</i>, <i>reagent supply</i>, <i>price falling</i> (down 5%+ a day) and <i>supply rising</i> (50%+ more listed than 24 h ago: others are making it too) are shown as warnings. Arrows next to a price show its trend where there is history.</p>
     <h3>Patterns, stations and what's left out</h3>
@@ -255,6 +258,6 @@
     </div>
   </div>
 </footer>
-<script type="module" src="money.js?v=c6dbfbc4"></script>
+<script type="module" src="money.js?v=e77ae97a"></script>
 </body>
 </html>

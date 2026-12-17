@@ -5,6 +5,9 @@ decides something or a fix only makes sense with its reason.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-17 | Money making charges the client's real craft time, parts included, at "An hour is worth" (default 10g), max 8 h a day | User: EZ-Thro Grenade ranked high although it and its fuse are slow to make |
+| 2026-12-17 | Learn skills follow Wowhead's current trainer data, re-read after every patch | User: Major Discolored Healing Potion needs 270, we said 250 from an old read |
+| 2026-12-17 | Ticked writs stay done for good | Blizzard made writs one-time quests on December 8 |
 | 2026-12-03 | AGENTS.md is the short shared file; details live in `.claude/rules/` with `paths` | The old CLAUDE.md (29 KB) loaded into every chat |
 | 2026-12-03 | Blizzard hotfixes missing from the client tables go in `HOTFIXES` (`scripts/client-extras.mjs`) | They survive a rebuild of `recipes.json` |
 | 2026-12-03 | Journeyman Textiles takes 40 Wool Cloth | The client contradicts itself (label 20, fill spell 40); unconfirmed in game |

@@ -412,7 +412,7 @@ Each of these changes a calculation. Most need one in-game check.
 
 1. **Do filled Waylaid Crates give reputation?** Guides disagree. This affects #5 and the Favor
    page.
-2. **Writ daily limit:** once per writ, or once per rank? This affects #3 and #5.
+2. **Writ limit:** settled, each writ is one-time per character since December 8, 2026. Ideas below that count on daily writs are out of date.
 3. **Favor vendor list:** recipe names, Favor costs and reputation gates, from the vendor window.
 4. **Legacy perk values at launch** (Working Overtime, Bartering, Diplomat, Master Chef, Bountiful
    Harvest), and whether skill-up bonuses add or multiply.

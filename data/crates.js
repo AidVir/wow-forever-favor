@@ -4,7 +4,7 @@
 // Favor: raw crates 5/10/15, crafted crates 10/20/30 (Apprentice/Journeyman/Expert).
 // Artisan Favor is not published yet; we assume the pattern continues (20 raw / 40 crafted)
 // and flag it in the UI as an estimate.
-// Bundles checked against client build 1.60.1.71139 ("Stock Crate" spells 1247426-1247457, quantities in SpellEffect).
+// Bundles checked against client build 1.60.1.71427 ("Stock Crate" spells 1247426-1247457, quantities in SpellEffect).
 // Exception: the Journeyman Textiles label says 20 Wool Cloth, but the spell that fills it (1316595) takes 40; we use 40.
 
 export const ITEMS = {

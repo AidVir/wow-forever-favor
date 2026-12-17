@@ -2,7 +2,7 @@
 // ranges, item vendor sell prices, pattern skill / binding, tools, pattern sources and the hotfixes below the
 // client tables (HOTFIXES in client-extras.mjs). It does not add recipes: use build-recipes.mjs for that.
 //
-//   node scripts/update-client.mjs 1.60.1.71139
+//   node scripts/update-client.mjs 1.60.1.71427
 import { readFile, writeFile } from "node:fs/promises";
 import { parseCsv } from "./learn-levels.mjs";
 import { addExtras, loadTables } from "./client-extras.mjs";

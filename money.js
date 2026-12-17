@@ -4,6 +4,7 @@ import { FISH_SECONDS, catchChance, spotYield, lureOptions, openSpots, sameCatch
 // --- rules (explained on the page under "How this is calculated") -------------------------
 const AH_CUT = 0.95;          // the AH keeps 5% of the sale price
 const DEPOSIT = 0.15;         // deposit per listing as a share of the vendor sell price (Classic faction AH, 12 h)
+const CRAFT_HOURS = 8;       // most hours a day anyone crafts one thing; caps crafts per day
 const MIN_HOURS = 6;          // sales history needed before measured rates replace the listing-based guess
 const GUESS_ABSORB = 0.25;    // without history: the market absorbs a quarter of what is listed, per day
 const CROWD_DAYS = 2;         // above this many days of supply your share shrinks in proportion
@@ -43,11 +44,11 @@ const state = {
   // the default used to be 10s; an old saved 10 moves to 0 once
   minProfit: (v => v === 10 && !store.get("mm:minProfitV2", false) ? 0 : v)(num(store.get("mm:minProfit", 0), 0)),
   minMargin: num(store.get("mm:minMargin", 5), 5),
-  time: num(store.get("mm:time", 0), 0),
+  hourValue: Math.max(0, num(store.get("lv:hourValue", 10), 10)), // gold an hour of your time is worth (shared with leveling and writs)
   minSales: num(store.get("mm:minSales", 5), 5),
   // "all" used to be the default; old saved "all" choices move to "buyable" once
   patterns: (v => ["all", "buyable", "trainer"].includes(v) && !(v === "all" && !store.get("mm:patternsV2", false)) ? v : "buyable")(store.get("mm:patterns", "buyable")),
-  sort: (v => ["daily", "craft", "margin"].includes(v) ? v : "daily")(store.get("mm:sort", "daily")),
+  sort: (v => ["daily", "hour", "craft", "margin"].includes(v) ? v : "daily")(store.get("mm:sort", "daily")),
   ownMode: (v => ["market", "free"].includes(v) ? v : "market")(store.get("mm:ownMode", "market")),
   own: new Set(store.get("mm:own", [])),
   rare: store.get("mm:rare", false),
@@ -84,12 +85,15 @@ function patternCost(book, r) {
   let best = null;
   const vendorOk = !otherFaction(r);
   for (const id of r.recipeItems) for (const c of [minPrice(book, id), vendorOk ? ITEMS[id]?.v : null]) if (c != null && (!best || c < best.cost)) best = { cost: c, id };
+  // a bind-on-pickup pattern a vendor sells isn't in recipeItems: use the vendor's price
+  if (!best && vendorOk && r.src?.k === "vendor" && r.src.cost != null) best = { cost: r.src.cost, id: r.src.item };
   return best || { cost: null, unknown: true };
 }
 // A red tag on crafts that need a quest first: a specialization (Armorsmith, Gnomish Engineer, ...) or a
 // quest-reward pattern nobody sells on the AH. Shown only; the list doesn't filter them.
 function gateText(r, pat) {
   if (r.spec) { const n = REC.specs?.[r.spec]?.name || "a specialization"; return { short: `${n} only`.toUpperCase(), long: `Needs the ${n} specialization, learned from a quest chain` }; }
+  if (r.teach) { const t = r.teach[state.faction]; return { short: "SPECIAL TRAINER", long: `Ordinary trainers don't teach it: ${t.npc} (${t.at}) does, after the quest ${t.quest}` }; }
   if (r.src?.k === "quest" && (!pat || pat.unknown)) return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
@@ -129,6 +133,11 @@ function reagentCost(r, n, env) {
   return { cost, parts };
 }
 
+// Time: recipe.t is the client's cast time in seconds. A craft takes its own plus that of the parts you make for it.
+const craftSecs = (r, parts, n) => (r.t || 0) + parts.reduce((a, p) => a + p.plan.reduce((b, x) => b + (x[0] === "craft" ? (RECIPE.get(x[1])?.t || 0) * x[2] : 0), 0), 0) / n;
+const timeCost = secs => state.hourValue * 10000 / 3600 * secs; // copper
+const dur = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min${s < 600 && Math.round(s % 60) ? ` ${Math.round(s % 60)} s` : ""}` : `${(s / 3600).toFixed(1)} h`;
+
 function evaluate(r, env) {
   const id = r.item, it = ITEMS[id] || {};
   const st = env.sales.stat(id);
@@ -160,7 +169,11 @@ function evaluate(r, env) {
     crafts = Math.min(crafts, lo);
   }
   const cost = deep.cost / n;
-  const profit = sellUnit * r.qty - cost - env.timeCost;
+  const secs = craftSecs(r, deep.parts, n), time = timeCost(secs);
+  const timeCap = secs > 0 && crafts * secs > CRAFT_HOURS * 3600; // more than you could craft in a day
+  if (timeCap) crafts = CRAFT_HOURS * 3600 / secs;
+  const gain = sellUnit * r.qty - cost, profit = gain - time; // gold you end up with; the same minus your time
+  const perHour = secs > 0 ? gain * 3600 / secs : 0;
   const margin = cost > 0 ? profit / cost : profit > 0 ? Infinity : 0;
   const daily = profit * crafts;
   const pat = patternCost(env.book, r);
@@ -178,10 +191,11 @@ function evaluate(r, env) {
   } else if (gross != null) flags.push(["vendor it", "info", "The AH pays less than the vendor after the cut and deposit"]);
   if (deep.cost / n > top.cost * THIN && deep.cost / n - top.cost > 100) flags.push(["thin reagents", "warn", `A day's reagents cost ${Math.round((deep.cost / n / top.cost - 1) * 100)}% more than the cheapest listings`]);
   if (supplyCap != null) flags.push(["reagent supply", "warn", `The AH only has reagents for ${supplyCap} craft${supplyCap === 1 ? "" : "s"} right now`]);
+  if (timeCap) flags.push(["slow craft", "warn", `Takes ${dur(secs)} each: capped at ${CRAFT_HOURS} hours of crafting a day`]);
   const risky = flags.some(f => f[1] === "risk");
 
   return { r, id, it, st, minList, nListed, levels, vend, gross, today, guess, perDay, supplyDays, over, deposit, ahNet, toVendor, sellUnit, share,
-    crafts, n, top, deep, cost, profit, margin, daily, tr, pat, flags, risky, supplyCap };
+    crafts, n, top, deep, cost, secs, time, gain, perHour, profit, margin, daily, tr, pat, flags, risky, supplyCap };
 }
 
 // --- fishing spots ------------------------------------------------------------------------------
@@ -215,7 +229,7 @@ function fishOutlets(id, env, cookers, mode = "best") {
   if (raw.net != null && raw.net > raw.vend && raw.demand > 0) outs.push({ how: "AH", unit: raw.net, cap: raw.demand, m: raw });
   for (const c of cookers.get(id) || []) {
     const dish = sellModel(c.r.item, env);
-    const per = (u, qty) => (u * c.r.qty - c.other - env.timeCost) / c.fishQty;
+    const per = (u, qty) => (u * c.r.qty - c.other - timeCost(c.r.t || 0)) / c.fishQty;
     if (dish.net != null && dish.net > dish.vend && dish.demand > 0) outs.push({ how: "cook", r: c.r, unit: per(dish.net), cap: dish.demand / c.r.qty * c.fishQty, m: dish });
     if (dish.vend) outs.push({ how: "cook-vendor", r: c.r, unit: per(dish.vend), cap: Infinity });
   }
@@ -227,7 +241,7 @@ function fishOutlets(id, env, cookers, mode = "best") {
 function fishCompute(res) {
   const skill = res.profs.get("Fishing");
   if (!skill || !FISH) return null;
-  const env = { book: res.book, sellBook: res.sellBook, sales: res.sales, timeCost: Math.max(0, state.time) * 100 };
+  const env = { book: res.book, sellBook: res.sellBook, sales: res.sales };
   // cooking recipes you can make that use a fish (other reagents bought at today's prices)
   const cookers = new Map();
   if (res.profs.has("Cooking")) {
@@ -311,8 +325,8 @@ function compute() {
     const k = Math.min(qty, m.demand);
     return (k * m.net + (qty - k) * m.vend) / qty;
   };
-  const ctx = { book, makers, items: ITEMS, can: () => true, own: (id, qty = 1) => state.own.has(gatherKind(id)) ? ownUnit(id, Math.max(1, qty)) : null };
-  const env = { book, sellBook, sales, ctx, timeCost: Math.max(0, state.time) * 100 };
+  const ctx = { book, makers, items: ITEMS, can: () => true, timeCost: r => timeCost(r.t || 0), own: (id, qty = 1) => state.own.has(gatherKind(id)) ? ownUnit(id, Math.max(1, qty)) : null };
+  const env = { book, sellBook, sales, ctx };
   const hidden = { enchant: 0, skill: 0, station: 0, pattern: 0, faction: 0, nomarket: 0, noreagents: 0, risky: 0, low: 0, loss: 0 };
   const rows = [];
   for (const r of recipes) {
@@ -329,7 +343,7 @@ function compute() {
     if (e.risky && !state.risky) { hidden.risky++; continue; }
     rows.push(e);
   }
-  const key = { daily: e => e.daily, craft: e => e.profit, margin: e => e.margin }[state.sort];
+  const key = { daily: e => e.daily, hour: e => e.perHour, craft: e => e.profit, margin: e => e.margin }[state.sort];
   rows.sort((a, b) => key(b) - key(a) || b.profit - a.profit);
   return { rows, hidden, sales, profs, book, sellBook, ctx };
 }
@@ -341,6 +355,13 @@ function sourceText(p, part, n) {
   if (kind === "own") return state.ownMode === "free" ? "own · free" : "own · valued at what selling them would get (AH up to demand, then vendor)";
   if (kind === "craft") return `craft · ${esc(RECIPE.get(id)?.name || "recipe")}`;
   return kind;
+}
+
+// time spent per craft on each part you make yourself
+function partTimes(e) {
+  const m = new Map();
+  for (const p of e.deep.parts) for (const x of p.plan) if (x[0] === "craft") m.set(x[1], (m.get(x[1]) || 0) + x[2] / e.n);
+  return [...m].map(([id, q]) => { const r = RECIPE.get(id); return `<li><span>${q >= 1.05 || q <= 0.95 ? rate(q) + " × " : ""}${esc(r.name)}</span><b>${dur(q * (r.t || 0))}</b></li>`; }).join("");
 }
 
 function detail(e, sales) {
@@ -364,9 +385,10 @@ function detail(e, sales) {
   const pat = e.pat ? `<p class="fine">Pattern: ${e.pat.unknown ? `not on the AH or a vendor (Merchant's Favor vendor, drop or quest)${r.recipeItems.length ? " · " + r.recipeItems.map(id => wh(id, ITEMS[id]?.n || "pattern")).join(", ") : ""}`
     : `${wh(e.pat.id, ITEMS[e.pat.id]?.n || "pattern")} costs ${gold(e.pat.cost)}${r.src?.k === "vendor" && stockNote(ITEMS[r.src.item ?? e.pat.id]) ? ` · <span class="neg">the vendor (${esc(r.src.npc || "?")}) has ${stockNote(ITEMS[r.src.item ?? e.pat.id])}</span>` : ""}${e.profit > 0 ? ` · pays back after ${n0(Math.ceil(e.pat.cost / e.profit))} crafts${e.daily > 0 ? ` (~${rate(e.pat.cost / e.daily)} days)` : ""}` : ""}`}</p>` : "";
   const flags = e.flags.length ? `<ul class="mm-flaglist">${e.flags.map(([t, k, why]) => `<li><span class="mm-flag ${k}">${t}</span> ${esc(why)}</li>`).join("")}</ul>` : "";
-  return `<tr class="detail"><td colspan="7">
+  return `<tr class="detail"><td colspan="8">
     <div class="mm-detail">
-      <div><h3>Reagents per craft</h3><ul class="mm-kv">${reag}<li class="tot">Total${e.n > 1 ? ` (bought for ${n0(e.n)} crafts)` : ""}<b>${gold(e.cost)}</b></li>${e.n > 1 ? `<li class="muted"><span>Top listings only</span><b>${gold(e.top.cost)}</b></li>` : ""}</ul></div>
+      <div><h3>Reagents per craft</h3><ul class="mm-kv">${reag}<li class="tot">Total${e.n > 1 ? ` (bought for ${n0(e.n)} crafts)` : ""}<b>${gold(e.cost)}</b></li>${e.n > 1 ? `<li class="muted"><span>Top listings only</span><b>${gold(e.top.cost)}</b></li>` : ""}</ul>
+        <h3>Time per craft</h3><ul class="mm-kv"><li>${esc(r.name)}<b>${dur(r.t || 0)}</b></li>${partTimes(e)}<li class="tot">Total<b>${dur(e.secs)}</b></li><li class="muted"><span>Worth, at ${state.hourValue}g an hour</span><b>${e.time >= 1 ? "−" + gold(e.time) : gold(0)}</b></li></ul></div>
       <div><h3>Selling${r.qty > 1 ? ` (${r.qty} per craft)` : ""}</h3><ul class="mm-kv">${sell}</ul></div>
       <div><h3>Market</h3><ul class="mm-kv">${market}</ul></div>
     </div>
@@ -392,7 +414,7 @@ function render() {
   const best = rows.find(e => e.profit > 0);
   const profitable = rows.filter(e => e.profit > 0).length;
   $("#summary").innerHTML = `
-    <div class="pick"><span class="eyebrow">Best by ${{ daily: "profit per day", craft: "profit per craft", margin: "margin" }[state.sort]}</span><b>${best ? (state.sort === "daily" ? pl(best.daily) : state.sort === "craft" ? pl(best.profit) : pct(best.margin)) : "—"}</b><small>${best ? esc(best.r.name) : "nothing profitable with these settings"}</small></div>
+    <div class="pick"><span class="eyebrow">Best by ${{ daily: "profit per day", hour: "gold per hour", craft: "profit per craft", margin: "margin" }[state.sort]}</span><b>${best ? (state.sort === "daily" ? pl(best.daily) : state.sort === "hour" ? pl(best.perHour) : state.sort === "craft" ? pl(best.profit) : pct(best.margin)) : "—"}</b><small>${best ? esc(best.r.name) : "nothing profitable with these settings"}</small></div>
     <div><span class="eyebrow">Profitable crafts</span><b>${profitable}</b><small>${state.all ? "showing all" : `above ${state.minProfit}s and ${state.minMargin}%`}</small></div>
     <div><span class="eyebrow">Sales history</span><b>${SALES ? `${sales.hours < 10 ? sales.hours.toFixed(1) : Math.round(sales.hours)} h` : "—"}</b><small>${sales.ok ? "measured sales per day" : `guessing until ${MIN_HOURS} h`}</small></div>`;
   $("#salesnote").innerHTML = !SALES ? `<p class="warn">Sales data could not be loaded, so demand is guessed from listings.</p>`
@@ -416,14 +438,15 @@ function render() {
       <td class="num">${gold(e.cost)}${e.flags.some(f => f[0] === "thin reagents") ? `<small>top ${gold(e.top.cost)}</small>` : ""}</td>
       <td class="num">${pl(e.profit)}<small>${e.cost > 0 ? pct(e.margin) + " margin" : ""}</small></td>
       <td class="num">${market}</td>
-      <td class="num">${e.toVendor ? `${n0(e.crafts * r.qty)}` : rate(e.crafts * r.qty)}<small>${rate(e.crafts)} craft${e.crafts === 1 ? "" : "s"}</small></td>
+      <td class="num">${e.toVendor ? `${n0(e.crafts * r.qty)}` : rate(e.crafts * r.qty)}<small>${rate(e.crafts)} craft${e.crafts === 1 ? "" : "s"} · ${dur(e.crafts * e.secs)}</small></td>
+      <td class="num">${pl(e.perHour)}<small>${dur(e.secs)} each</small></td>
       <td class="num mm-daily">${pl(e.daily)}</td>
     </tr>${open ? detail(e, sales) : ""}`;
-  }).join("") || `<tr><td colspan="7" class="empty">No crafts match. Raise your skill, or lower the filters under More options.</td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="empty">No crafts match. Raise your skill, or lower the filters under More options.</td></tr>`;
 
   const h = [];
   if (rows.length > SHOW_MAX) h.push(`top ${SHOW_MAX} of ${rows.length} shown`);
-  if (hidden.loss) h.push(`${hidden.loss} lose money`);
+  if (hidden.loss) h.push(`${hidden.loss} lose money${state.hourValue ? " or pay less than your time" : ""}`);
   if (hidden.low) h.push(`${hidden.low} below your minimum profit or margin`);
   if (hidden.risky) h.push(`${hidden.risky} unreliable markets`);
   if (hidden.nomarket) h.push(`${hidden.nomarket} never listed or sold (no price; may be bind-on-pickup)`);
@@ -574,7 +597,7 @@ function bind() {
   $("#share").onchange = e => set("share", Number(e.target.value));
   $("#minprofit").oninput = e => store.set("mm:minProfitV2", true) || set("minProfit", Math.max(0, Number(e.target.value) || 0));
   $("#minmargin").oninput = e => set("minMargin", Math.max(0, Number(e.target.value) || 0));
-  $("#time").oninput = e => set("time", Math.max(0, Number(e.target.value) || 0));
+  $("#hourval").oninput = e => set("hourValue", Math.max(0, Number(e.target.value) || 0), "lv:hourValue");
   $("#minsales").oninput = e => set("minSales", Math.max(0, Number(e.target.value) || 0));
   $("#patterns").onchange = e => { store.set("mm:patternsV2", true); set("patterns", e.target.value); };
   $("#sort").onchange = e => set("sort", e.target.value);
@@ -639,7 +662,7 @@ async function load() {
     }
     for (const p of REC.professions) for (const r of p.recipes) { r.prof = p.name; RECIPE.set(r.id, r); }
     $("#share").value = String(state.share);
-    $("#minprofit").value = state.minProfit; $("#minmargin").value = state.minMargin; $("#time").value = state.time; $("#minsales").value = state.minSales;
+    $("#minprofit").value = state.minProfit; $("#minmargin").value = state.minMargin; $("#hourval").value = state.hourValue; $("#minsales").value = state.minSales;
     $("#patterns").value = state.patterns; $("#sort").value = state.sort; $("#ownmode").value = state.ownMode;
     $("#neutral").checked = state.neutral; $("#rare").checked = state.rare; $("#risky").checked = state.risky; $("#all").checked = state.all;
     $("#fishhours").value = state.fishHours; $("#castsec").value = state.castSec; $("#pole").value = String(state.pole); $("#level").value = state.level; $("#fishuse").value = state.fishUse; $("#lookup").value = state.lookup;
