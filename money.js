@@ -83,12 +83,14 @@ const otherFaction = r => { const f = r.src?.faction; return !!f && f !== "Both"
 function patternCost(book, r) {
   if (r.source !== "item") return null;
   let best = null;
-  // patterns that need reputation count only with "every pattern" (gateText tags them)
+  // patterns that need reputation count only with "every pattern" (you own it then)
   const repOk = rep => !rep || state.patterns === "all";
   const vendorOk = !otherFaction(r) && repOk(r.src?.rep);
   for (const id of r.recipeItems) if (repOk(ITEMS[id]?.rep)) for (const c of [minPrice(book, id), vendorOk ? ITEMS[id]?.v : null]) if (c != null && (!best || c < best.cost)) best = { cost: c, id };
   // a bind-on-pickup pattern a vendor sells isn't in recipeItems: use the vendor's price
   if (!best && vendorOk && r.src?.k === "vendor" && r.src.cost != null) best = { cost: r.src.cost, id: r.src.item };
+  // "every pattern (I already own them)": yours already; `buy` = what it would cost, for the details
+  if (state.patterns === "all" && (best || !otherFaction(r))) return { cost: 0, owned: true, id: best?.id ?? r.src?.item ?? r.recipeItems[0], buy: best?.cost ?? null };
   return best || { cost: null, unknown: true };
 }
 // A red tag on crafts that need a quest first: a specialization (Armorsmith, Gnomish Engineer, ...) or a
@@ -96,11 +98,15 @@ function patternCost(book, r) {
 function gateText(r, pat) {
   if (r.spec) { const n = REC.specs?.[r.spec]?.name || "a specialization"; return { short: `${n} only`.toUpperCase(), long: `Needs the ${n} specialization, learned from a quest chain` }; }
   if (r.teach) { const t = r.teach[state.faction]; return { short: "SPECIAL TRAINER", long: `Ordinary trainers don't teach it: ${t.npc} (${t.at}) does, after the quest ${t.quest}` }; }
-  const rep = r.source !== "item" || !pat || pat.unknown ? null : pat.id === r.src?.item ? r.src.rep : ITEMS[pat.id]?.rep;
-  if (rep) return { short: `${rep[0]} ${rep[1]}`.toUpperCase(), long: `The pattern needs ${repText(rep)}` };
-  if (r.src?.k === "quest" && (!pat || pat.unknown)) return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
+  if (r.src?.k === "quest" && (!pat || pat.unknown) && !pat?.owned) return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
+// "every pattern": the details still say what getting it would take
+const ownedPat = (r, pat) => {
+  const rep = pat.id === r.src?.item ? r.src?.rep : ITEMS[pat.id]?.rep;
+  const how = r.src?.k === "quest" && pat.buy == null ? `a reward from the quest "${esc(r.src.quest)}"` : pat.buy != null ? `costs ${gold(pat.buy)}` : r.src?.k === "drop" ? `drops${r.src.from ? ` from ${esc(r.src.from)}` : ""}, not on the AH now` : "not on the AH or a vendor now";
+  return `counted as yours, no cost. If you don't have it: ${pat.id ? wh(pat.id, ITEMS[pat.id]?.n || "pattern") + ", " : ""}${how}${rep ? ` · <span class="neg">needs ${esc(repText(rep))}</span>` : ""}`;
+};
 const gateTag = (r, pat) => (g => g ? ` <span class="tag gate" title="${esc(g.long)}">⚠ ${esc(g.short)}</span>` : "")(gateText(r, pat));
 function usable(r, profs, book) {
   if ((profs.get(r.prof) ?? 0) < r.learn) return "skill";
@@ -386,7 +392,7 @@ function detail(e, sales) {
        ${e.supplyDays != null ? `<li>Days of supply on the AH<b>${rate(e.supplyDays)}</b></li>` : ""}
        <li>Your share${e.share < state.share ? " (reduced by competition)" : ""}<b>${pct(e.share)}</b></li>
        <li>Crafts per day<b>${rate(e.crafts)}</b></li>`;
-  const pat = e.pat ? `<p class="fine">Pattern: ${e.pat.unknown ? `not on the AH or a vendor (Merchant's Favor vendor, drop or quest)${r.recipeItems.length ? " · " + r.recipeItems.map(id => wh(id, ITEMS[id]?.n || "pattern")).join(", ") : ""}`
+  const pat = e.pat ? `<p class="fine">Pattern: ${e.pat.owned ? ownedPat(r, e.pat) : e.pat.unknown ? `not on the AH or a vendor (Merchant's Favor vendor, drop or quest)${r.recipeItems.length ? " · " + r.recipeItems.map(id => wh(id, ITEMS[id]?.n || "pattern")).join(", ") : ""}`
     : `${wh(e.pat.id, ITEMS[e.pat.id]?.n || "pattern")} costs ${gold(e.pat.cost)}${r.src?.k === "vendor" && stockNote(ITEMS[r.src.item ?? e.pat.id]) ? ` · <span class="neg">the vendor (${esc(r.src.npc || "?")}) has ${stockNote(ITEMS[r.src.item ?? e.pat.id])}</span>` : ""}${e.profit > 0 ? ` · pays back after ${n0(Math.ceil(e.pat.cost / e.profit))} crafts${e.daily > 0 ? ` (~${rate(e.pat.cost / e.daily)} days)` : ""}` : ""}`}</p>` : "";
   const flags = e.flags.length ? `<ul class="mm-flaglist">${e.flags.map(([t, k, why]) => `<li><span class="mm-flag ${k}">${t}</span> ${esc(why)}</li>`).join("")}</ul>` : "";
   return `<tr class="detail"><td colspan="8">
@@ -432,7 +438,7 @@ function render() {
     const tags = [
       esc(r.prof),
       r.qty > 1 ? `makes ${r.qty}` : "",
-      e.pat ? `<span class="pat-txt" title="Learned from a pattern">${e.pat.unknown ? "pattern: no price" : "pattern " + gold(e.pat.cost, { short: true })}</span>` : "",
+      e.pat ? `<span class="pat-txt" title="Learned from a pattern">${e.pat.owned ? "pattern: you have it" : e.pat.unknown ? "pattern: no price" : "pattern " + gold(e.pat.cost, { short: true })}</span>` : "",
     ].filter(Boolean).join(" · ") + e.flags.filter(f => f[1] !== "info").map(([t, k, why]) => ` <span class="mm-flag ${k}" title="${esc(why)}">${t}</span>`).join("");
     const market = e.toVendor ? `<span class="muted">vendor</span>`
       : `<span title="Units taken off the AH per day: bought, or cancelled by the seller (the API can't tell them apart)">${rate(e.perDay)}/day off AH</span>${e.guess ? "*" : ""}<small>${n0(e.nListed)} listed${e.supplyDays != null && e.nListed ? ` · ${rate(e.supplyDays)} d` : ""}</small>`;

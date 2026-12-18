@@ -122,7 +122,8 @@ paths:
   `{k:"drop", from}` | `{k:"new"}` (Forever-only, not in Classic data), from wow-classic-items.
   "Recipes I can use" (listed first = default): `buyable` (AH / vendor; a quest-reward pattern only when listed on
   the AH), `quest` (`buyable` + quest patterns free, `questOk()`), `vendor` (vendor patterns only), `trainer`,
-  `all` (every pattern owned, unknown ones free; an old saved `all` is moved to `buyable` once via
+  `all` (every pattern owned: `patternCost()` gives cost 0, `how: "all"`, no shopping-list row or ⚠ quest / reputation tag; the other faction's
+  patterns still only when your AH lists them; an old saved `all` is moved to `buyable` once via
   `lv:patternsV2` / `mm:patternsV2`). The user asked (2026-12-04) that quest patterns stay out of the default.
 - **Reputation patterns:** `recipe.src.rep` = `[faction, standing]` (71 patterns, client ItemSparse `MinFactionID` / `MinReputation`, `applyReputation()` in
   `client-extras.mjs`; `items[id].rep` on tradeable pattern items). `repOk()`: used only with "quest and reputation patterns" (`quest`) or `all`, like quest

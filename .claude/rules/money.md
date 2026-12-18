@@ -7,7 +7,7 @@ paths:
 
 # Money making (money.html / money.js / money.css)
 
-- **Reputation patterns** (`recipe.src.rep`, see leveling.md) are hidden unless "every pattern" is chosen; then they get a red ⚠ tag (`gateText()`).
+- **Reputation patterns** (`recipe.src.rep`, see leveling.md) are hidden unless "every pattern" is chosen. That choice means owned: `patternCost()` gives cost 0 and `owned`, and the details (`ownedPat()`) say what getting the pattern would take.
 
 Ranks every craft the user can make (ticked professions at their skill; none ticked = all at 300) by
 sustainable profit per day. The constants at the top of `money.js` are the rules, and the page repeats

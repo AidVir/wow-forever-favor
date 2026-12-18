@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css?v=cc9eb510">
 <link rel="stylesheet" href="money.css?v=44f7efc3">
 <!-- stamp: written by scripts/stamp.mjs, don't edit -->
-<script type="importmap">{"imports":{"./app.js":"./app.js?v=85f71faa","./common.js":"./common.js?v=a2a665d2","./data/crates.js":"./data/crates.js?v=c75f222b","./data/fishing.json":"./data/fishing.json?v=086c4965","./data/recipes.json":"./data/recipes.json?v=960292ae","./data/writ-turnins.json":"./data/writ-turnins.json?v=c2bec818","./data/writs.js":"./data/writs.js?v=5fc1833a","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=68af787f","./money.js":"./money.js?v=ff968d13","./writ-route.js":"./writ-route.js?v=3841428f","./writs.js":"./writs.js?v=878c6351"}}</script>
+<script type="importmap">{"imports":{"./app.js":"./app.js?v=85f71faa","./common.js":"./common.js?v=a2a665d2","./data/crates.js":"./data/crates.js?v=c75f222b","./data/fishing.json":"./data/fishing.json?v=086c4965","./data/recipes.json":"./data/recipes.json?v=960292ae","./data/writ-turnins.json":"./data/writ-turnins.json?v=c2bec818","./data/writs.js":"./data/writs.js?v=5fc1833a","./favor-cost.js":"./favor-cost.js?v=f41cb8e4","./fishing.js":"./fishing.js?v=a40d0e32","./leveling.js":"./leveling.js?v=1174c9f2","./money.js":"./money.js?v=840340b7","./writ-route.js":"./writ-route.js?v=3841428f","./writs.js":"./writs.js?v=878c6351"}}</script>
 <!-- /stamp -->
 </head>
 <body>
@@ -222,7 +222,7 @@
     <p><b>Deposit.</b> Assumed to be 15% of the item's vendor sell price per listing (the Classic faction-AH rate for a 12-hour auction). It is returned when the item sells, so only expired listings cost it: we charge one lost deposit per unit sold, two when the market is oversupplied. Items with no vendor price have no deposit.</p>
     <p><b>Reagent cost.</b> For each reagent the cheapest of: the vendor, the AH, or crafting it yourself from a recipe you know (bolts, bars, leather, up to 2 levels deep; tick Mining to smelt). AH reagents are priced by walking the order book for a whole day's worth of crafts, not just the top listing, so a single cheap listing can't create a fake margin. When the AH can't supply a full day, your crafts per day are capped at what it can supply.</p>
     <p><b>Own gathered reagents.</b> If you tick a category under <i>I gather my own</i>, those reagents cost what you would get by selling them instead: the AH price (after the cut) for as many as the market buys a day at your share, the vendor price for the rest. So a day's worth of a common fish or herb is mostly worth its vendor price, because the AH can't absorb that many raw. That is the honest cost: farming isn't free, and crafting only pays if it beats selling the raw materials. You can switch this to <i>nothing</i> to see the profit including your farming time.</p>
-    <p><b>Reputation patterns.</b> Patterns a vendor only sells at a reputation (Cenarion Circle, Timbermaw Hold, Thorium Brotherhood, Zandalar Tribe, Argent Dawn) are hidden unless you choose "every pattern"; they then get a red ⚠ tag with the faction and standing.</p>
+    <p><b>Reputation patterns.</b> Patterns a vendor only sells at a reputation (Cenarion Circle, Timbermaw Hold, Thorium Brotherhood, Zandalar Tribe, Argent Dawn) are hidden unless you choose "every pattern". That choice means you already have every pattern, so none has a price; a craft's details still say what getting its pattern would take.</p>
     <p><b>Faction patterns.</b> A pattern sold by a vendor or given by a quest only for the other faction is counted only when someone has listed it on your AH (at that price); otherwise the craft is hidden.</p>
     <p><b>Limited stock.</b> Some vendors sell a pattern one or two at a time and restock it after an hour or more; the pattern line says so (from Classic vendor data, Forever may differ).</p>
     <p><b>Profit per craft</b> = sell price × units made − reagent cost − your crafting time × what an hour is worth. <b>Margin</b> = profit ÷ reagent cost.</p>
@@ -259,6 +259,6 @@
     </div>
   </div>
 </footer>
-<script type="module" src="money.js?v=ff968d13"></script>
+<script type="module" src="money.js?v=840340b7"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ decides something or a fix only makes sense with its reason.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-18 | "Every pattern (I already own them)" counts patterns as free | User: the label says you own them, so don't charge for them |
 | 2026-12-18 | Patterns that need reputation stay out of the default route and Money making list | User: was told to craft Cenarion Herb Bag, whose pattern needs Cenarion Circle reputation |
 | 2026-12-18 | Leveling counts disenchant value by default, assuming an alt or friend has Enchanting; bind-on-pickup crafts only count with "this character has Enchanting" | User: include disenchanting in the route when it pays; only the crafter can disenchant a bound item |
 | 2026-12-17 | Money making charges the client's real craft time, parts included, at "An hour is worth" (default 10g), max 8 h a day | User: EZ-Thro Grenade ranked high although it and its fuse are slow to make |

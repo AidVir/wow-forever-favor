@@ -230,6 +230,8 @@ function patternCost(book, r) {
   const s = r.src;
   if (s?.k === "vendor" && s.cost != null && repOk(s.rep) && !otherFaction(r) && (!best || s.cost < best.cost)) best = { cost: s.cost, how: "vendor" };
   if (s?.k === "quest" && questOk() && !otherFaction(r) && !best) best = { cost: 0, how: "quest" };
+  // "every pattern (I already own them)": nothing to pay (the other faction's patterns only when your AH lists them)
+  if (state.patterns === "all" && (best || !otherFaction(r))) return { cost: 0, how: "all" };
   return best || { cost: 0, unknown: true };
 }
 // Where a pattern comes from, for the step's tag and details.
@@ -238,6 +240,7 @@ const patItem = r => r.src?.item ?? r.recipeItems?.[0];
 function patternText(r, pc) {
   const s = r.src;
   if (pc?.how === "owned") return "pattern from your bags";
+  if (pc?.how === "all") return `counted as yours, no cost. If you don't have it: ${patternText(r)}`;
   if (pc?.how === "ah") return `pattern ${gold(pc.cost)} on AH`;
   if (s?.k === "vendor") return `pattern from ${esc(s.npc)}${s.faction && s.faction !== "Both" ? ` (${esc(s.faction)})` : ""}, ${gold(s.cost)}${(n => n ? ` <span class="neg">· ${n}</span>` : "")(stockNote(ITEMS[patItem(r)]))}${s.rep ? ` <span class="neg">· needs ${esc(repText(s.rep))}</span>` : ""}`;
   if (s?.k === "quest") return `pattern from the quest "${esc(s.quest)}"`;
@@ -1005,7 +1008,7 @@ function stationTag(n) {
 function patTag(st) {
   const r = st.r;
   if (r.source !== "item" || st.pattern?.how === "quest") return "";
-  const price = st.patPaid ? "pattern " + gold(st.patPaid) : st.pattern?.unknown ? "pattern: price unknown" : st.pattern?.how === "quest" ? "pattern: quest" : st.pattern?.how === "owned" ? "pattern: in your bags" : st.pattern?.cost ? "pattern: bought earlier" : "pattern";
+  const price = st.patPaid ? "pattern " + gold(st.patPaid) : st.pattern?.unknown ? "pattern: price unknown" : st.pattern?.how === "quest" ? "pattern: quest" : st.pattern?.how === "owned" ? "pattern: in your bags" : st.pattern?.how === "all" ? "pattern: you have it" : st.pattern?.cost ? "pattern: bought earlier" : "pattern";
   const lim = st.pattern?.how === "vendor" && st.patPaid ? stockNote(ITEMS[patItem(r)]) : "";
   return ` <span class="tag pat" title="${esc(patternText(r, st.pattern).replace(/<[^>]+>/g, ""))}">${price}</span>${lim ? ` <span class="tag gate" title="${esc(lim)} (Classic vendor data)">limited stock</span>` : ""}`;
 }
