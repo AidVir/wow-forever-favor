@@ -1,4 +1,4 @@
-import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard, stockNote, RARE_STATIONS, stationNote, stationWhere } from "./common.js";
+import { $, store, esc, gold, makeBook, buyCost, consume, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, marketTrend, projectPrice, trendLabel, aucList, copyToClipboard, stockNote, repText, RARE_STATIONS, stationNote, stationWhere } from "./common.js";
 import { FISH_SECONDS, catchChance, catchesPerPoint, spotYield, lureOptions, openSpots, seasonFish, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
 const state = {
@@ -195,7 +195,7 @@ function allowed(r, stations = true) {
   if (r.source === "item") {
     if (state.patterns === "trainer") return false;
     if (otherFaction(r) && patternCost(BOOK0, r).unknown) return false; // other faction's vendor / quest, not on the AH
-    if (state.patterns === "vendor" && (r.src?.k !== "vendor" || otherFaction(r))) return false;
+    if (state.patterns === "vendor" && (r.src?.k !== "vendor" || r.src.rep || otherFaction(r))) return false;
     if ((state.patterns === "buyable" || state.patterns === "quest") && patternCost(BOOK0, r).unknown) return false;
   }
   return true;
@@ -203,6 +203,8 @@ function allowed(r, stations = true) {
 // Quest-reward patterns count only when "Recipes I can use" includes quests (or every pattern); by default a
 // quest pattern is used only when someone lists it on the AH.
 const questOk = () => state.patterns === "quest" || state.patterns === "all";
+// Patterns that need reputation to buy and learn (Cenarion Herb Bag): left out by default like quest patterns.
+const repOk = rep => !rep || questOk();
 // The specialization chosen for the current profession (a Master smith also has Weaponsmith).
 function specOk(id) {
   const mine = Number(state.spec[state.prof]) || 0;
@@ -217,15 +219,16 @@ function patternCost(book, r) {
   if (r.source === "trainer" && r.train) return { cost: r.train, how: "trainer" }; // trainer fee (Wowhead Forever data)
   if (r.source !== "item") return { cost: 0 };
   // a pattern in "Materials I already have" is known: nothing to buy
-  const own = (r.recipeItems || []).find(id => ownedParsed().items.get(id) > 0);
+  const own = [...(r.recipeItems || []), r.src?.item].find(id => ownedParsed().items.get(id) > 0);
   if (own) return { cost: 0, how: "owned", id: own };
   let best = null;
   for (const id of r.recipeItems) {
+    if (!repOk(ITEMS[id]?.rep)) continue;
     const p = minPrice(book, id);
     if (p != null && (!best || p < best.cost)) best = { cost: p, id, how: "ah" };
   }
   const s = r.src;
-  if (s?.k === "vendor" && s.cost != null && !otherFaction(r) && (!best || s.cost < best.cost)) best = { cost: s.cost, how: "vendor" };
+  if (s?.k === "vendor" && s.cost != null && repOk(s.rep) && !otherFaction(r) && (!best || s.cost < best.cost)) best = { cost: s.cost, how: "vendor" };
   if (s?.k === "quest" && questOk() && !otherFaction(r) && !best) best = { cost: 0, how: "quest" };
   return best || { cost: 0, unknown: true };
 }
@@ -236,7 +239,7 @@ function patternText(r, pc) {
   const s = r.src;
   if (pc?.how === "owned") return "pattern from your bags";
   if (pc?.how === "ah") return `pattern ${gold(pc.cost)} on AH`;
-  if (s?.k === "vendor") return `pattern from ${esc(s.npc)}${s.faction && s.faction !== "Both" ? ` (${esc(s.faction)})` : ""}, ${gold(s.cost)}${(n => n ? ` <span class="neg">· ${n}</span>` : "")(stockNote(ITEMS[patItem(r)]))}`;
+  if (s?.k === "vendor") return `pattern from ${esc(s.npc)}${s.faction && s.faction !== "Both" ? ` (${esc(s.faction)})` : ""}, ${gold(s.cost)}${(n => n ? ` <span class="neg">· ${n}</span>` : "")(stockNote(ITEMS[patItem(r)]))}${s.rep ? ` <span class="neg">· needs ${esc(repText(s.rep))}</span>` : ""}`;
   if (s?.k === "quest") return `pattern from the quest "${esc(s.quest)}"`;
   if (s?.k === "drop") return `pattern drops${s.from ? ` from ${esc(s.from)}` : ""}, not on the AH now`;
   if (s?.k === "new") return "new Forever pattern, source not in our data (Merchant's Favor vendors sell many)";
@@ -990,6 +993,8 @@ function gateText(st) {
   const r = st.r;
   if (r.spec) return { short: `${specName(r.spec)} only`.toUpperCase(), long: `Needs the ${specName(r.spec)} specialization, learned from a quest chain` };
   if (r.teach) return { short: "SPECIAL TRAINER", long: `Ordinary trainers don't teach it: ${teachText(r)}` };
+  const rep = r.source !== "item" ? null : st.pattern?.how === "vendor" ? r.src.rep : st.pattern?.how === "ah" ? ITEMS[st.pattern.id]?.rep : null;
+  if (rep) return { short: `${rep[0]} ${rep[1]}`.toUpperCase(), long: `The pattern needs ${repText(rep)}` };
   if (r.source === "item" && st.pattern?.how === "quest") return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
@@ -1089,7 +1094,7 @@ function patternRows(list) {
     const where = pc.how === "ah" ? "AH" : `${esc(r.src?.npc || "vendor")}${r.src?.faction && r.src.faction !== "Both" ? ` (${esc(r.src.faction)})` : ""}`;
     return `<tr class="pattern-row"><td>${name}<small>pattern, needed at skill ${at}</small></td>
       <td class="num">${pc.how === "ah" ? 1 : ""}</td><td class="num">${pc.how === "ah" ? gold(pc.cost) : ""}</td>
-      <td class="num">${pc.how === "vendor" ? `1<small>${where}</small>${(n => n ? `<small class="neg">${n}</small>` : "")(stockNote(ITEMS[patItem(r)]))}` : ""}</td><td class="num">${gold(pc.cost)}</td>
+      <td class="num">${pc.how === "vendor" ? `1<small>${where}</small>${r.src?.rep ? `<small class="neg">needs ${esc(repText(r.src.rep))}</small>` : ""}${(n => n ? `<small class="neg">${n}</small>` : "")(stockNote(ITEMS[patItem(r)]))}` : ""}</td><td class="num">${gold(pc.cost)}</td>
       <td class="num">${pc.how === "ah" ? "cheapest listing" : `<span class="muted">vendor</span>`}</td></tr>`;
   }).join("");
 }
@@ -1099,7 +1104,7 @@ function shopExport(shop, listName, patterns = [], books = []) {
   const pats = patterns.filter(x => x.pc.how === "ah" && name(x.pc.id));
   const auc = aucList(listName, [...pats.map(x => [name(x.pc.id), 1]), ...ah.map(e => [name(e.id), e.ah, ITEMS[e.id].rnd])]);
   const lines = [
-    ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?") + (stockNote(ITEMS[patItem(x.r)]) ? ", " + stockNote(ITEMS[patItem(x.r)]) : "")})`),
+    ...patterns.map(x => `1x ${name(x.pc.how === "ah" ? x.pc.id : x.r.recipeItems?.[0]) || "Pattern: " + x.r.name} (${x.pc.how === "ah" ? "AH" : "vendor: " + (x.r.src?.npc || "?") + (x.r.src?.rep ? ", needs " + repText(x.r.src.rep) : "") + (stockNote(ITEMS[patItem(x.r)]) ? ", " + stockNote(ITEMS[patItem(x.r)]) : "")})`),
     ...books.map(b => `1x ${b.n} (vendor: ${b[state.faction]})`),
     ...ah.map(e => `${e.ah}x ${name(e.id)} (pay up to ${goldText(e.top)})`),
     ...shop.filter(e => e.vendor > 0).map(e => `${e.vendor}x ${name(e.id) || "item " + e.id} (vendor)`),

@@ -62,7 +62,7 @@ export const FIRST_AID = {
   7935: { item: 6454, src: { k: "drop", from: "mobs level 15–41 anywhere (world drop, under 0.5% each)" } }, // Strong Anti-Venom
   7929: { item: 16112, src: { k: "vendor", npc: "Deneb Walker, Arathi Highlands (Alliance) or Balai Lok'Wein, Dustwallow Marsh (Horde)" } }, // Heavy Silk Bandage
   10840: { item: 16113, src: { k: "vendor", npc: "Deneb Walker, Arathi Highlands (Alliance) or Balai Lok'Wein, Dustwallow Marsh (Horde)" } }, // Mageweave Bandage
-  23787: { item: 19442, src: { k: "vendor", npc: "the Argent Dawn quartermasters (needs Honored with the Argent Dawn)" } }, // Powerful Anti-Venom
+  23787: { item: 19442, src: { k: "vendor", npc: "the Argent Dawn quartermasters" } }, // Powerful Anti-Venom
   470349: { item: 232434, src: { k: "vendor", npc: "Chief Expeditionary Requisitioner Enkles (Alliance) or Apothecary Quinard (Horde), Silithus" } }, // Dense Runecloth Bandage
   1244431: { trainer: 1 }, 1244432: { trainer: 1 }, 1244433: { trainer: 1 }, // Minor, Lesser, Healing Potion
   1244434: { item: 255723, src: { k: "drop", from: "Syndicate Mercenary (level 31–32, about 14%)" } }, // Greater Healing Potion
@@ -257,6 +257,25 @@ export function applyHotfixes(rec) {
   return n;
 }
 
+// Patterns that need reputation to buy and learn (client ItemSparse MinFactionID / MinReputation): src.rep = [faction, standing]
+// on the pattern's source, items[id].rep on tradeable pattern items. The planners leave them out unless asked.
+const STANDING = { 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted" };
+export function applyReputation(rec, { sparse, factions }) {
+  const need = new Map(sparse.filter(r => Number(r.MinFactionID) && STANDING[r.MinReputation]).map(r => [Number(r.ID), [factions.get(Number(r.MinFactionID)), STANDING[r.MinReputation]]]));
+  const names = new Map(sparse.map(r => [Number(r.ID), r]));
+  let n = 0;
+  for (const it of Object.values(rec.items)) delete it.rep;
+  for (const p of rec.professions) for (const r of p.recipes) {
+    if (r.source !== "item") continue;
+    for (const id of r.recipeItems) if (need.has(id) && rec.items[id]) rec.items[id].rep = need.get(id);
+    if (!need.has(r.src?.item)) continue;
+    r.src.rep = need.get(r.src.item); n++;
+    const s = names.get(r.src.item); // so "Materials I already have" knows the pattern's name
+    rec.items[r.src.item] ||= { n: s.Display_lang, q: "C", s: Number(s.SellPrice) || 0 };
+  }
+  return n;
+}
+
 // What disenchanting gives, by item level: [highest item level, dust, dust min, dust max, essence, min, max, shard].
 // Chances and counts: Classic 1.12 server data (cmangos/classic-db disenchant_loot_template); wow-professions.com's WoW
 // Forever disenchanting guide (read 2026-12-18) lists the same materials, counts and chances, and the item-level brackets are the
@@ -310,12 +329,13 @@ const wago = async (table, build) => {
 };
 
 export async function loadTables(build, wci = null) {
-  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj, cds, misc, castTimes, itemTable] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
-    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject", "SpellCooldowns", "SpellMisc", "SpellCastTimes", "Item"].map(t => wago(t, build)));
+  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj, cds, misc, castTimes, itemTable, factionTable] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
+    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject", "SpellCooldowns", "SpellMisc", "SpellCastTimes", "Item", "Faction"].map(t => wago(t, build)));
   wci ||= await (await fetch("https://raw.githubusercontent.com/nexus-devs/wow-classic-items/master/data/json/data.json")).json();
   const focusName = new Map(focusObj.map(r => [Number(r.ID), r.Name_lang]));
   const focus = new Map(casting.filter(r => Number(r.RequiresSpellFocus)).map(r => [Number(r.SpellID), focusName.get(Number(r.RequiresSpellFocus))]));
   return { sla, totems, cats, sparse, skills, wci, spellNames, spellEffects, spellReagents, focus,
+    factions: new Map(factionTable.map(r => [Number(r.ID), r.Name_lang])),
     itemClass: new Map(itemTable.map(r => [Number(r.ID), Number(r.ClassID)])),
     castSecs: (base => new Map(misc.filter(r => r.DifficultyID === "0").map(r => [Number(r.SpellID), base.get(r.CastingTimeIndex) / 1000])))(new Map(castTimes.map(r => [r.ID, Number(r.Base)]))),
     cooldowns: new Map(cds.map(r => [Number(r.SpellID), Math.max(Number(r.CategoryRecoveryTime) || 0, Number(r.RecoveryTime) || 0)])) };
@@ -400,8 +420,9 @@ export function addExtras(rec, tables) {
   applyRandom(rec, wci);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
+  const reputation = applyReputation(rec, tables);
   const disenchant = applyDisenchant(rec, tables);
-  return { withTools, withSource, trained, hotfixed, specs, firstAid, added, untrained, disenchant };
+  return { withTools, withSource, trained, hotfixed, specs, firstAid, added, untrained, disenchant, reputation };
 }
 
 // recipe.spec = the specialization spell a recipe needs (data/specs.json), and rec.specs = their names.
@@ -460,5 +481,5 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/").replace(
   console.log("downloading client tables for", rec.build, "and Classic item data");
   const n = addExtras(rec, await loadTables(rec.build));
   await writeFile(file, JSON.stringify(rec));
-  console.log(`${n.firstAid} First Aid recipes fixed or added, ${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced, ${n.disenchant} crafts can be disenchanted`);
+  console.log(`${n.firstAid} First Aid recipes fixed or added, ${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced, ${n.disenchant} crafts can be disenchanted, ${n.reputation} patterns need reputation`);
 }

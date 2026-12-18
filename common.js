@@ -98,6 +98,8 @@ const STATION_WHERE = {
 export const stationWhere = name => STATION_WHERE[name] || "where it stands is not known yet (new in Forever)";
 // Tooltip: "Loom: you must stand next to one to craft. place not known…"
 export const stationNote = name => `${name}: craft it standing next to one. ${stationWhere(name)[0].toUpperCase() + stationWhere(name).slice(1)}.`;
+// "Friendly with Cenarion Circle": what a reputation pattern needs (recipe.src.rep / items[id].rep)
+export const repText = rep => `${rep[1]} with ${rep[0]}`;
 export const wh = (id, text) => `<a href="https://www.wowhead.com/forever/item=${id}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
 // Auctionator shopping-list import string (Shopping tab → Import): `List name^term^term…`, each term an

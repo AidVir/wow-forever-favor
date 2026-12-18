@@ -1,4 +1,4 @@
-import { $, store, esc, gold, makeBook, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, stockNote, RARE_STATIONS, stationNote, stationWhere, acquire, salesStats, marketTrend, projectPrice } from "./common.js";
+import { $, store, esc, gold, makeBook, listed, minPrice, loadPrices, loadJson, ago, bindFaction, wh, stockNote, repText, RARE_STATIONS, stationNote, stationWhere, acquire, salesStats, marketTrend, projectPrice } from "./common.js";
 import { FISH_SECONDS, catchChance, spotYield, lureOptions, openSpots, sameCatch, sameCatchText, fitPole } from "./fishing.js";
 
 // --- rules (explained on the page under "How this is calculated") -------------------------
@@ -83,8 +83,10 @@ const otherFaction = r => { const f = r.src?.faction; return !!f && f !== "Both"
 function patternCost(book, r) {
   if (r.source !== "item") return null;
   let best = null;
-  const vendorOk = !otherFaction(r);
-  for (const id of r.recipeItems) for (const c of [minPrice(book, id), vendorOk ? ITEMS[id]?.v : null]) if (c != null && (!best || c < best.cost)) best = { cost: c, id };
+  // patterns that need reputation count only with "every pattern" (gateText tags them)
+  const repOk = rep => !rep || state.patterns === "all";
+  const vendorOk = !otherFaction(r) && repOk(r.src?.rep);
+  for (const id of r.recipeItems) if (repOk(ITEMS[id]?.rep)) for (const c of [minPrice(book, id), vendorOk ? ITEMS[id]?.v : null]) if (c != null && (!best || c < best.cost)) best = { cost: c, id };
   // a bind-on-pickup pattern a vendor sells isn't in recipeItems: use the vendor's price
   if (!best && vendorOk && r.src?.k === "vendor" && r.src.cost != null) best = { cost: r.src.cost, id: r.src.item };
   return best || { cost: null, unknown: true };
@@ -94,6 +96,8 @@ function patternCost(book, r) {
 function gateText(r, pat) {
   if (r.spec) { const n = REC.specs?.[r.spec]?.name || "a specialization"; return { short: `${n} only`.toUpperCase(), long: `Needs the ${n} specialization, learned from a quest chain` }; }
   if (r.teach) { const t = r.teach[state.faction]; return { short: "SPECIAL TRAINER", long: `Ordinary trainers don't teach it: ${t.npc} (${t.at}) does, after the quest ${t.quest}` }; }
+  const rep = r.source !== "item" || !pat || pat.unknown ? null : pat.id === r.src?.item ? r.src.rep : ITEMS[pat.id]?.rep;
+  if (rep) return { short: `${rep[0]} ${rep[1]}`.toUpperCase(), long: `The pattern needs ${repText(rep)}` };
   if (r.src?.k === "quest" && (!pat || pat.unknown)) return { short: "QUEST", long: `The pattern is a reward from the quest "${r.src.quest}"` };
   return null;
 }
