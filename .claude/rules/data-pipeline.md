@@ -8,6 +8,10 @@ paths:
 
 # Data pipeline
 
+**Disenchanting** (`applyDisenchant()` in `client-extras.mjs`) writes `items[id].de` / `bop` and `rec.disenchant`. Chances come from Classic server data
+(cmangos `disenchant_loot_template`, typed into `DE_GREEN` / `DE_BLUE` / `DE_EPIC`); item level, quality, class, binding and the no-disenchant flag
+(`Flags_0` 0x8000) come from the Forever client. Its `ItemDisenchantLoot` table has the same item-level brackets: re-check after a patch.
+
 **Blizzard Game Data API.** Host `eu.api.blizzard.com`, namespaces `dynamic-forever-eu` and
 `static-forever-eu`. OAuth uses client credentials at `oauth.battle.net/token`.
 - Forever has no realms, only rulesets. Ruleset ids: 1 PvP, 2 Normal, 3 RP, 15 RP-PvP.

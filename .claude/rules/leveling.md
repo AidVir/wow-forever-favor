@@ -153,6 +153,18 @@ paths:
     and `AH_MIN_COPPER` (20c) a unit, else the unit is vendored (route scoring uses the same rule).
   - **Before that:** fall back to up to 25% of the currently listed units, at the cheapest listing.
   - **The rest** is vendored. Vendor credit is capped at 75% of cost in route scoring.
+- **Disenchanting:** `items[id].de` = key into `recipes.json` `disenchant[key]` = `[[material, chance %, min, max], …]`, `items[id].bop` = binds on
+  pickup. "Disenchant crafts" select `#de` (`state.de`, `lv:de`, link key `de`): `alt` (default, tradeable crafts only), `self` (bind-on-pickup too;
+  always so for Enchanting, `deMode()`), `off`. Shown only when the plan sells on the AH and the profession makes something to disenchant.
+  - `saleModel().value()` sends each unit where it pays most: disenchanted (average materials at `ahUnit()`, each up to `cap()` shared by the
+    whole route in `mats`), AH, or vendor. Disenchanting must beat both others by the `ahWorth()` margin. `v.ah` includes `deGold`;
+    `unsell()` undoes it. Vendoring and "ignore sales" plans never count it.
+  - `bestPlan()` in `render()`: when the route disenchants something, it also plans with `deScore: false` (recipes picked as if nothing could be
+    disenchanted, crafts still are) and `de: false` (nothing disenchanted), and keeps the plan that gets furthest, then nets most: per-point scoring
+    alone could end up a few gold worse. `deGain` = net over the `de: false` plan (the summary's "disenchanting adds X"); under `DE_MIN_GAIN` (50s)
+    the route goes without.
+  - Shown as "Disenchant N" on the step, `deFact()` in its details, a Disenchant column and material rows (`p.matList`) in the sell table.
+  - Not counted: the time to disenchant, the Arcane Salvager camp bonus, and using the materials in an Enchanting route (they count as sold).
 - **Scoring of profitable crafts:** a craft that makes money is scored by its profit per craft, not
   divided by its skill-up chance. Otherwise low-chance crafts win.
 - **Working Overtime** (Legacy perk, "Character & recipes" under More options): checkbox `#otOn` (`lv:otOn`) and

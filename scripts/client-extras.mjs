@@ -17,6 +17,9 @@
 //  - Specializations: data/specs.json (Wowhead Forever) says which recipes need Armorsmith, Gnomish Engineer,
 //    Tribal Leatherworking etc.: recipe.spec = the specialization's spell id, rec.specs = their names.
 //
+//  - Disenchanting: items[id].de = what a crafted green / blue / epic weapon or armor disenchants into (a key of
+//    rec.disenchant), items[id].bop = 1 for bind-on-pickup ones (applyDisenchant).
+//
 //   node scripts/client-extras.mjs      patches data/recipes.json in place
 
 import { parseCsv } from "./learn-levels.mjs";
@@ -254,6 +257,49 @@ export function applyHotfixes(rec) {
   return n;
 }
 
+// What disenchanting gives, by item level: [highest item level, dust, dust min, dust max, essence, min, max, shard].
+// Chances and counts: Classic 1.12 server data (cmangos/classic-db disenchant_loot_template); wow-professions.com's WoW
+// Forever disenchanting guide (read 2026-12-18) lists the same materials, counts and chances, and the item-level brackets are the
+// same in the Forever client (ItemDisenchantLoot, which also asks no Enchanting skill). Not checked in game.
+const DE_GREEN = [
+  [15, 10940, 1, 2, 10938, 1, 2, null], [20, 10940, 2, 3, 10939, 1, 2, 10978], [25, 10940, 4, 6, 10998, 1, 2, 10978],
+  [30, 11083, 1, 2, 11082, 1, 2, 11084], [35, 11083, 2, 5, 11134, 1, 2, 11138], [40, 11137, 1, 2, 11135, 1, 2, 11139],
+  [45, 11137, 2, 5, 11174, 1, 2, 11177], [50, 11176, 1, 2, 11175, 1, 2, 11178], [55, 11176, 2, 5, 16202, 1, 2, 14343],
+  [60, 16204, 1, 2, 16203, 1, 2, 14344], [Infinity, 16204, 2, 5, 16203, 2, 2, 14344],
+];
+// [highest item level, [material, chance %, min, max] ...]
+const DE_BLUE = [[25, [10978, 100, 1, 1]], [30, [11084, 100, 1, 1]], [35, [11138, 100, 1, 1]], [40, [11139, 100, 1, 1]], [45, [11177, 100, 1, 1]],
+  [50, [11178, 100, 1, 1]], [55, [14343, 100, 1, 1]], [65, [14344, 100, 1, 1]], [Infinity, [14344, 99.5, 1, 1], [20725, 0.5, 1, 1]]];
+const DE_EPIC = [[45, [11177, 100, 2, 4]], [50, [11178, 100, 2, 4]], [55, [14343, 100, 2, 4]], [60, [20725, 100, 1, 1]], [Infinity, [20725, 100, 1, 2]]];
+const NO_DISENCHANT = 0x8000; // ItemSparse Flags_0 (the crafted wands have it)
+// class 2 weapon / 4 armor, quality 2 green / 3 blue / 4 epic -> [key, [[material, chance %, min, max], ...]]
+export function disenchantLoot(cls, quality, level) {
+  if ((cls !== 2 && cls !== 4) || level < 5) return null;
+  const rows = quality === 2 ? DE_GREEN : quality === 3 ? DE_BLUE : quality === 4 && level >= 40 ? DE_EPIC : null;
+  const i = rows ? rows.findIndex(r => level <= r[0]) : -1;
+  if (i < 0) return null;
+  if (quality !== 2) return [`${quality}-${i}`, rows[i].slice(1)];
+  const [, dust, d0, d1, ess, e0, e1, shard] = rows[i], main = shard ? 75 : 80; // armor: mostly dust, weapons: mostly essence
+  const [pd, pe] = cls === 4 ? [main, 20] : [20, main];
+  return [`2-${cls === 4 ? "a" : "w"}${i}`, [[dust, pd, d0, d1], [ess, pe, e0, e1], ...(shard ? [[shard, 5, 1, 1]] : [])]];
+}
+export function applyDisenchant(rec, { sparse, itemClass }) {
+  const sparseById = new Map(sparse.map(r => [Number(r.ID), r]));
+  for (const it of Object.values(rec.items)) { delete it.de; delete it.bop; }
+  rec.disenchant = {};
+  let n = 0;
+  for (const p of rec.professions) for (const { item } of p.recipes) {
+    const s = sparseById.get(item);
+    if (!s || !rec.items[item] || rec.items[item].de || Number(s.Flags_0) & NO_DISENCHANT) continue;
+    const de = disenchantLoot(itemClass.get(item), Number(s.OverallQualityID), Number(s.ItemLevel));
+    if (!de) continue;
+    rec.items[item].de = de[0]; rec.disenchant[de[0]] = de[1];
+    if (Number(s.Bonding) === 1) rec.items[item].bop = 1;
+    n++;
+  }
+  return n;
+}
+
 export const VENDOR_TOOLS = new Set([5956 /* Blacksmith Hammer */, 2901 /* Mining Pick */, 7005 /* Skinning Knife */, 4471 /* Flint and Tinder */]);
 const IGNORE_CATEGORIES = new Set([12 /* Philosopher's Stone: transmutes, excluded anyway */]);
 
@@ -264,12 +310,13 @@ const wago = async (table, build) => {
 };
 
 export async function loadTables(build, wci = null) {
-  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj, cds, misc, castTimes] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
-    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject", "SpellCooldowns", "SpellMisc", "SpellCastTimes"].map(t => wago(t, build)));
+  const [sla, totems, cats, sparse, skills, spellNames, spellEffects, spellReagents, casting, focusObj, cds, misc, castTimes, itemTable] = await Promise.all(["SkillLineAbility", "SpellTotems", "TotemCategory", "ItemSparse", "SkillLine",
+    "SpellName", "SpellEffect", "SpellReagents", "SpellCastingRequirements", "SpellFocusObject", "SpellCooldowns", "SpellMisc", "SpellCastTimes", "Item"].map(t => wago(t, build)));
   wci ||= await (await fetch("https://raw.githubusercontent.com/nexus-devs/wow-classic-items/master/data/json/data.json")).json();
   const focusName = new Map(focusObj.map(r => [Number(r.ID), r.Name_lang]));
   const focus = new Map(casting.filter(r => Number(r.RequiresSpellFocus)).map(r => [Number(r.SpellID), focusName.get(Number(r.RequiresSpellFocus))]));
   return { sla, totems, cats, sparse, skills, wci, spellNames, spellEffects, spellReagents, focus,
+    itemClass: new Map(itemTable.map(r => [Number(r.ID), Number(r.ClassID)])),
     castSecs: (base => new Map(misc.filter(r => r.DifficultyID === "0").map(r => [Number(r.SpellID), base.get(r.CastingTimeIndex) / 1000])))(new Map(castTimes.map(r => [r.ID, Number(r.Base)]))),
     cooldowns: new Map(cds.map(r => [Number(r.SpellID), Math.max(Number(r.CategoryRecoveryTime) || 0, Number(r.RecoveryTime) || 0)])) };
 }
@@ -353,7 +400,8 @@ export function addExtras(rec, tables) {
   applyRandom(rec, wci);
   const hotfixed = applyHotfixes(rec);
   const specs = applySpecs(rec, sla);
-  return { withTools, withSource, trained, hotfixed, specs, firstAid, added, untrained };
+  const disenchant = applyDisenchant(rec, tables);
+  return { withTools, withSource, trained, hotfixed, specs, firstAid, added, untrained, disenchant };
 }
 
 // recipe.spec = the specialization spell a recipe needs (data/specs.json), and rec.specs = their names.
@@ -412,5 +460,5 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/").replace(
   console.log("downloading client tables for", rec.build, "and Classic item data");
   const n = addExtras(rec, await loadTables(rec.build));
   await writeFile(file, JSON.stringify(rec));
-  console.log(`${n.firstAid} First Aid recipes fixed or added, ${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced`);
+  console.log(`${n.firstAid} First Aid recipes fixed or added, ${n.withTools} recipes need a tool, ${n.withSource} patterns have a known source, ${n.trained} trainer recipes priced, ${n.disenchant} crafts can be disenchanted`);
 }

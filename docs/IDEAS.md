@@ -309,6 +309,7 @@ See Top 5 #5.
 - **Problem:** Enchanters buy cheap BoE greens and disenchant them. The question is which listings
   are worth more as dust, essence and shards than their price.
 - **Data:**
+  - the outcome table is in `data/recipes.json` `disenchant` (`disenchantLoot()` in `scripts/client-extras.mjs`), used by the leveling planner;
   - item level and quality come from the item API or nexus data;
   - the DE outcome table is the well-known Classic table, typed in once;
   - green listings are non-commodities in the per-house auctions file, already downloaded each run.
